@@ -459,8 +459,7 @@ async def get_reviews():
     }
 
 
-# ---- Lead alert email (Emergent managed Resend) ----
-EMAIL_BASE_URL = "https://integrations.emergentagent.com"
+# ---- Lead alert email (SMTP) ----
 
 
 def lead_alert_html(contact: "Contact") -> str:
@@ -520,30 +519,12 @@ async def send_lead_alert_smtp(contact: "Contact"):
     logger.info(f"Lead alert sent via SMTP for {contact.id}")
 
 
-async def send_lead_alert_emergent(contact: "Contact"):
-    payload = {
-        "to": [os.environ["LEAD_ALERT_EMAIL"]],
-        "subject": f"New enquiry — {contact.name} ({contact.topic})",
-        "html": lead_alert_html(contact),
-        "from_name": os.environ["EMAIL_FROM_NAME"],
-        "contact_email": contact.email,
-    }
-    async with httpx.AsyncClient(timeout=30) as http:
-        resp = await http.post(
-            f"{EMAIL_BASE_URL}/api/v1/email/send",
-            headers={"X-Email-Key": os.environ["EMERGENT_EMAIL_KEY"]},
-            json=payload,
-        )
-    resp.raise_for_status()
-    logger.info(f"Lead alert sent for {contact.id}: {resp.json().get('id')}")
-
-
 async def send_lead_alert(contact: "Contact"):
     try:
         if os.environ.get("SMTP_HOST"):
             await send_lead_alert_smtp(contact)
         else:
-            await send_lead_alert_emergent(contact)
+            logger.error(f"Lead alert not sent for {contact.id}: SMTP_HOST is not configured")
     except Exception as e:
         logger.error(f"Lead alert email failed for {contact.id}: {e}")
 
@@ -796,33 +777,19 @@ def normalize_phone(raw: Optional[str]) -> Optional[str]:
 
 
 async def send_email_generic(to: str, subject: str, html_body: str, reply_to: Optional[str] = None):
-    """Send via SMTP when configured, otherwise the Emergent email API (same split as lead alerts)."""
-    if os.environ.get("SMTP_HOST"):
-        smtp_user = os.environ["SMTP_USER"]
-        msg = EmailMessage()
-        msg["Subject"] = subject
-        msg["From"] = f'{os.environ["EMAIL_FROM_NAME"]} <{smtp_user}>'
-        msg["To"] = to
-        if reply_to:
-            msg["Reply-To"] = reply_to
-        msg.set_content("Please view this email in an HTML-capable client.")
-        msg.add_alternative(html_body, subtype="html")
-        await aiosmtplib.send(msg, **smtp_settings())
-        return
-    payload = {
-        "to": [to],
-        "subject": subject,
-        "html": html_body,
-        "from_name": os.environ["EMAIL_FROM_NAME"],
-        "contact_email": reply_to or os.environ.get("LEAD_ALERT_EMAIL", ""),
-    }
-    async with httpx.AsyncClient(timeout=30) as http:
-        resp = await http.post(
-            f"{EMAIL_BASE_URL}/api/v1/email/send",
-            headers={"X-Email-Key": os.environ["EMERGENT_EMAIL_KEY"]},
-            json=payload,
-        )
-    resp.raise_for_status()
+    """Send via SMTP. Raises if SMTP is not configured."""
+    if not os.environ.get("SMTP_HOST"):
+        raise RuntimeError("SMTP_HOST is not configured")
+    smtp_user = os.environ["SMTP_USER"]
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f'{os.environ["EMAIL_FROM_NAME"]} <{smtp_user}>'
+    msg["To"] = to
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    msg.set_content("Please view this email in an HTML-capable client.")
+    msg.add_alternative(html_body, subtype="html")
+    await aiosmtplib.send(msg, **smtp_settings())
 
 
 # DRAFT COPY — the formal email matter is still to be decided. Edit this one function to finalise it.
