@@ -15,6 +15,7 @@ import jwt
 import httpx
 import asyncio
 import hashlib
+import hmac
 import re
 import nh3
 import aiosmtplib
@@ -193,10 +194,6 @@ async def login():
     raise HTTPException(status_code=410, detail="Password sign-in is disabled. Use Sign in with Google.")
 
 
-class GoogleSessionRequest(BaseModel):
-    session_id: str = Field(..., min_length=1, max_length=500)
-
-
 def issue_session_cookies(response: Response, user_id: str, email: str):
     set_access_cookie(response, create_access_token(user_id, email))
     response.set_cookie("refresh_token", create_refresh_token(user_id), httponly=True, secure=True,
@@ -205,6 +202,10 @@ def issue_session_cookies(response: Response, user_id: str, email: str):
 
 # The Lead Inbox admin is open to exactly one Google account.
 ADMIN_GOOGLE_EMAIL = "sunil@verticalinfinity.in"
+
+
+def hmac_equal(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode(), b.encode())
 
 
 def env_google_emails() -> set:
@@ -250,38 +251,91 @@ async def remove_access(email: str, user: UserOut = Depends(require_admin)):
     return {"ok": True}
 
 
-@api_router.post("/auth/google/session", response_model=UserOut)
-async def google_session(payload: GoogleSessionRequest, response: Response):
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+
+
+def _site_url() -> str:
+    return (os.environ.get("SITE_URL") or "https://verticalinfinity.in").rstrip("/")
+
+
+def _oauth_redirect_uri() -> str:
+    return _site_url() + "/api/auth/google/callback"
+
+
+def _admin_redirect(error: Optional[str] = None) -> Response:
+    target = "/admin" + (f"?auth_error={error}" if error else "")
+    resp = Response(status_code=302, headers={"Location": target})
+    resp.delete_cookie("oauth_nonce", path="/")
+    return resp
+
+
+@api_router.get("/auth/google/start")
+async def google_start():
+    client_id = os.environ.get("GOOGLE_OAUTH_CLIENT_ID")
+    if not client_id or not os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET"):
+        return _admin_redirect("not_configured")
+    nonce = uuid.uuid4().hex
+    state = jwt.encode(
+        {"nonce": nonce, "exp": datetime.now(timezone.utc) + timedelta(minutes=10)},
+        os.environ["JWT_SECRET"], algorithm=JWT_ALGORITHM,
+    )
+    from urllib.parse import urlencode
+    qs = urlencode({
+        "client_id": client_id, "redirect_uri": _oauth_redirect_uri(), "response_type": "code",
+        "scope": "openid email profile", "state": state, "prompt": "select_account",
+        "login_hint": ADMIN_GOOGLE_EMAIL,
+    })
+    resp = Response(status_code=302, headers={"Location": f"{GOOGLE_AUTH_URL}?{qs}"})
+    resp.set_cookie("oauth_nonce", nonce, httponly=True, secure=True, samesite="lax", max_age=600, path="/")
+    return resp
+
+
+@api_router.get("/auth/google/callback")
+async def google_callback(request: Request, code: Optional[str] = None, state: Optional[str] = None, error: Optional[str] = None):
     await ensure_startup()
+    if error or not code or not state:
+        return _admin_redirect("cancelled")
+    try:
+        st = jwt.decode(state, os.environ["JWT_SECRET"], algorithms=[JWT_ALGORITHM])
+    except jwt.InvalidTokenError:
+        return _admin_redirect("bad_state")
+    cookie_nonce = request.cookies.get("oauth_nonce")
+    if not cookie_nonce or not st.get("nonce") or not hmac_equal(cookie_nonce, st["nonce"]):
+        return _admin_redirect("bad_state")
     try:
         async with httpx.AsyncClient(timeout=15) as http:
-            r = await http.get(
-                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-                headers={"X-Session-ID": payload.session_id},
-            )
+            r = await http.post(GOOGLE_TOKEN_URL, data={
+                "code": code, "client_id": os.environ["GOOGLE_OAUTH_CLIENT_ID"],
+                "client_secret": os.environ["GOOGLE_OAUTH_CLIENT_SECRET"],
+                "redirect_uri": _oauth_redirect_uri(), "grant_type": "authorization_code",
+            })
     except httpx.HTTPError:
-        raise HTTPException(status_code=502, detail="Could not reach the sign-in service")
+        return _admin_redirect("unreachable")
     if r.status_code != 200:
-        raise HTTPException(status_code=401, detail="Invalid or expired sign-in session")
-    data = r.json()
-    email = (data.get("email") or "").lower().strip()
-    if not email or email not in await allowed_google_emails():
-        logger.warning(f"Google sign-in rejected for non-whitelisted account: {email or '<none>'}")
-        raise HTTPException(status_code=403, detail="This Google account is not authorised for the Lead Inbox")
+        logger.warning(f"Google token exchange failed: {r.status_code}")
+        return _admin_redirect("failed")
+    # The id_token comes straight from Google's token endpoint over TLS, so its claims are trusted;
+    # we still check audience, issuer and verified email.
+    try:
+        claims = jwt.decode(r.json().get("id_token", ""), options={"verify_signature": False, "verify_aud": False, "verify_exp": False})
+    except jwt.InvalidTokenError:
+        return _admin_redirect("failed")
+    if claims.get("aud") != os.environ["GOOGLE_OAUTH_CLIENT_ID"] or claims.get("iss") not in ("https://accounts.google.com", "accounts.google.com"):
+        return _admin_redirect("failed")
+    email = (claims.get("email") or "").lower().strip()
+    if not claims.get("email_verified") or email != ADMIN_GOOGLE_EMAIL:
+        logger.warning(f"Google sign-in rejected for account: {email or '<none>'}")
+        return _admin_redirect("not_allowed")
     user = await db.users.find_one({"email": email}, {"_id": 0})
     if user is None:
-        user = {
-            "id": str(uuid.uuid4()),
-            "email": email,
-            "name": data.get("name") or "Admin",
-            "role": "admin",
-            "created_at": now_iso(),
-        }
-        await db.users.insert_one({**user, "auth_provider": "google", "picture": data.get("picture")})
+        user = {"id": str(uuid.uuid4()), "email": email, "name": claims.get("name") or "Admin", "role": "admin", "created_at": now_iso()}
+        await db.users.insert_one({**user, "auth_provider": "google", "picture": claims.get("picture")})
     else:
-        await db.users.update_one({"email": email}, {"$set": {"picture": data.get("picture"), "last_google_login": now_iso()}})
-    issue_session_cookies(response, user["id"], email)
-    return UserOut(id=user["id"], email=user["email"], name=user["name"], role=user.get("role", "admin"))
+        await db.users.update_one({"email": email}, {"$set": {"picture": claims.get("picture"), "last_google_login": now_iso()}})
+    resp = _admin_redirect()
+    issue_session_cookies(resp, user["id"], email)
+    return resp
 
 
 @api_router.post("/auth/refresh")
@@ -670,24 +724,9 @@ async def delete_content(key: str, user: UserOut = Depends(require_admin)):
     return {"ok": True}
 
 
-# ---- Image uploads (Emergent object storage) ----
-STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
-STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
-STORAGE_APP = "vertical-infinity"
+# ---- Image uploads (Vercel Blob, public store) ----
 IMAGE_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg"}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
-_storage_key: Optional[str] = None
-
-
-async def storage_key(force: bool = False) -> str:
-    global _storage_key
-    if _storage_key and not force:
-        return _storage_key
-    async with httpx.AsyncClient(timeout=30) as http:
-        r = await http.post(f"{STORAGE_URL}/init", json={"emergent_key": os.environ["EMERGENT_LLM_KEY"]})
-    r.raise_for_status()
-    _storage_key = r.json()["storage_key"]
-    return _storage_key
 
 
 @api_router.post("/uploads/image", status_code=201)
@@ -699,39 +738,30 @@ async def upload_image(file: UploadFile = File(...), user: UserOut = Depends(req
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Image must be under 5 MB")
     file_id = str(uuid.uuid4())
-    path = f"{STORAGE_APP}/uploads/{file_id}.{ext}"
-    key = await storage_key()
-    async with httpx.AsyncClient(timeout=120) as http:
-        r = await http.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key, "Content-Type": file.content_type}, content=data)
-        if r.status_code == 404:
-            key = await storage_key(force=True)
-            r = await http.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key, "Content-Type": file.content_type}, content=data)
-    if r.status_code >= 400:
-        logger.error(f"Storage upload failed {r.status_code}: {r.text[:200]}")
+    try:
+        from vercel import blob
+        uploaded = await blob.put_blob(
+            f"uploads/{file_id}.{ext}", data, access="public",
+            content_type=file.content_type, add_random_suffix=True,
+        )
+    except Exception as e:
+        logger.error(f"Blob upload failed: {type(e).__name__}: {e}")
         raise HTTPException(status_code=502, detail="Image storage is unavailable right now")
     await db.files.insert_one({
-        "id": file_id, "storage_path": r.json()["path"], "original_filename": file.filename,
-        "content_type": file.content_type, "size": len(data), "uploaded_by": user.email,
-        "is_deleted": False, "created_at": now_iso(),
+        "id": file_id, "blob_url": uploaded.url, "blob_pathname": uploaded.pathname,
+        "original_filename": file.filename, "content_type": file.content_type, "size": len(data),
+        "uploaded_by": user.email, "is_deleted": False, "created_at": now_iso(),
     })
-    return {"id": file_id, "url": f"/api/files/{file_id}"}
+    return {"id": file_id, "url": uploaded.url}
 
 
 @api_router.get("/files/{file_id}")
 async def serve_file(file_id: str):
+    # Older uploads (/api/files/<id> URLs saved in content) redirect to the blob copy when one exists.
     rec = await db.files.find_one({"id": file_id, "is_deleted": False}, {"_id": 0})
-    if not rec:
+    if not rec or not rec.get("blob_url"):
         raise HTTPException(status_code=404, detail="File not found")
-    key = await storage_key()
-    async with httpx.AsyncClient(timeout=60) as http:
-        r = await http.get(f"{STORAGE_URL}/objects/{rec['storage_path']}", headers={"X-Storage-Key": key})
-        if r.status_code == 404:
-            key = await storage_key(force=True)
-            r = await http.get(f"{STORAGE_URL}/objects/{rec['storage_path']}", headers={"X-Storage-Key": key})
-    if r.status_code >= 400:
-        raise HTTPException(status_code=502, detail="Could not load file")
-    return Response(content=r.content, media_type=rec["content_type"],
-                    headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+    return Response(status_code=302, headers={"Location": rec["blob_url"], "Cache-Control": "public, max-age=86400"})
 
 
 # Include the router in the main app

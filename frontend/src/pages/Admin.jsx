@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
-import { ArrowLeft, Inbox, LogOut, RefreshCcw, Trash2, Mail, Building2, Loader2 } from "lucide-react";
+import { ArrowLeft, Inbox, LogOut, RefreshCcw, Trash2, Mail, Building2, Loader2, LayoutGrid, Rows3 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { FinderInsights } from "@/components/admin/FinderInsights";
 import { TeamAccess } from "@/components/admin/TeamAccess";
@@ -23,15 +23,6 @@ async function withRefresh(fn) {
   }
 }
 
-function formatApiErrorDetail(detail) {
-  if (detail == null) return "Something went wrong. Please try again.";
-  if (typeof detail === "string") return detail;
-  if (Array.isArray(detail))
-    return detail.map((e) => (e && typeof e.msg === "string" ? e.msg : JSON.stringify(e))).filter(Boolean).join(" ");
-  if (detail && typeof detail.msg === "string") return detail.msg;
-  return String(detail);
-}
-
 const GoogleG = () => (
   <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
     <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.5 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
@@ -41,10 +32,17 @@ const GoogleG = () => (
   </svg>
 );
 
-// REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
 const startGoogleSignIn = () => {
-  const redirectUrl = window.location.origin + "/admin";
-  window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  window.location.href = "/api/auth/google/start";
+};
+
+const AUTH_ERRORS = {
+  not_allowed: "That Google account is not authorised for the Lead Inbox.",
+  cancelled: "Google sign-in was cancelled.",
+  bad_state: "Sign-in session expired. Please try again.",
+  not_configured: "Google sign-in is not set up yet.",
+  unreachable: "Could not reach Google. Please try again.",
+  failed: "Google sign-in failed. Please try again.",
 };
 
 const LoginCard = ({ googleError = "" }) => {
@@ -141,17 +139,77 @@ const LeadCard = ({ lead, onDelete, onStatus }) => (
   </article>
 );
 
+const fmtDate = (iso) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+
+const LeadGrid = ({ leads, onDelete, onStatus }) => (
+  <div className="mt-8 overflow-x-auto rounded-2xl border border-white/10 bg-surface" data-testid="lead-grid">
+    <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+      <thead>
+        <tr className="border-b border-white/10 text-[11px] uppercase tracking-widest text-dim">
+          {["Received", "Name", "Email", "Company", "Topic", "Message", "Status", ""].map((h) => (
+            <th key={h || "actions"} className="whitespace-nowrap bg-elevated px-4 py-3 font-semibold">{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {leads.map((lead) => (
+          <tr key={lead.id} className="border-b border-white/5 align-top transition-colors duration-300 last:border-0 hover:bg-white/[0.03]" data-testid={`lead-row-${lead.id}`}>
+            <td className="whitespace-nowrap px-4 py-3 text-xs text-dim">{fmtDate(lead.created_at)}</td>
+            <td className="whitespace-nowrap px-4 py-3 font-semibold">{lead.name}</td>
+            <td className="px-4 py-3">
+              <a href={`mailto:${lead.email}`} className="text-white/85 underline decoration-white/20 underline-offset-4 transition-colors duration-300 hover:text-crimson">{lead.email}</a>
+            </td>
+            <td className="px-4 py-3 text-white/85">{lead.company || "-"}</td>
+            <td className="whitespace-nowrap px-4 py-3">
+              <span className="rounded-full border border-white/10 bg-elevated px-2.5 py-1 text-xs font-semibold">{lead.topic}</span>
+            </td>
+            <td className="max-w-[320px] px-4 py-3 text-white/85" title={lead.message}>
+              <span className="line-clamp-2">{lead.message}</span>
+            </td>
+            <td className="px-4 py-3">
+              <select
+                value={lead.status || "new"}
+                onChange={(e) => onStatus(lead.id, e.target.value)}
+                className={`rounded-full border bg-transparent px-3 py-1 text-xs font-semibold outline-none ${STATUS_META[lead.status || "new"].cls}`}
+                aria-label={`Status for ${lead.name}`}
+                data-testid={`lead-status-select-${lead.id}`}
+              >
+                {Object.entries(STATUS_META).map(([key, meta]) => (
+                  <option key={key} value={key} className="bg-ink text-white">{meta.label}</option>
+                ))}
+              </select>
+            </td>
+            <td className="px-4 py-3 text-right">
+              <button
+                onClick={() => onDelete(lead.id)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-dim transition-colors duration-300 hover:border-crimson hover:text-crimson"
+                aria-label="Delete enquiry"
+                data-testid={`lead-grid-delete-${lead.id}`}
+              >
+                <Trash2 size={14} />
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
 export default function Admin() {
   const [user, setUser] = useState(null);
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("all");
   const [googleError, setGoogleError] = useState("");
-  const location = useLocation();
+  const [view, setViewState] = useState(() => {
+    try { return window.localStorage.getItem("leadView") === "cards" ? "cards" : "grid"; } catch { return "grid"; }
+  });
+  const setView = (v) => {
+    setViewState(v);
+    try { window.localStorage.setItem("leadView", v); } catch { /* ignore */ }
+  };
   const navigate = useNavigate();
-  const googleProcessed = useRef(false);
-  // Read the fragment from useLocation (reactive) — not window.location.hash.
-  const sessionId = location.hash?.includes("session_id=") ? new URLSearchParams(location.hash.slice(1)).get("session_id") : null;
 
   const loadLeads = useCallback(async () => {
     setLoading(true);
@@ -171,8 +229,12 @@ export default function Admin() {
     robots.name = "robots";
     robots.content = "noindex, nofollow";
     document.head.appendChild(robots);
-    // Returning from Google: the callback effect below establishes the session first.
-    if (!window.location.hash?.includes("session_id=")) {
+    const authError = new URLSearchParams(window.location.search).get("auth_error");
+    if (authError) {
+      setGoogleError(AUTH_ERRORS[authError] || AUTH_ERRORS.failed);
+      setUser(false);
+      navigate("/admin", { replace: true });
+    } else {
       (async () => {
         try {
           const { data } = await withRefresh(() => api.get("/api/auth/me"));
@@ -183,23 +245,7 @@ export default function Admin() {
       })();
     }
     return () => robots.remove();
-  }, []);
-
-  useEffect(() => {
-    if (!sessionId || googleProcessed.current) return;
-    googleProcessed.current = true;
-    (async () => {
-      try {
-        const { data } = await api.post("/api/auth/google/session", { session_id: sessionId });
-        setUser(data);
-      } catch (err) {
-        setGoogleError(formatApiErrorDetail(err.response?.data?.detail) || "Google sign-in failed. Please try again.");
-        setUser(false);
-      } finally {
-        navigate("/admin", { replace: true });
-      }
-    })();
-  }, [sessionId, navigate]);
+  }, [navigate]);
 
   useEffect(() => {
     if (user) loadLeads();
@@ -284,7 +330,8 @@ export default function Admin() {
           </span>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-2" data-testid="admin-status-filters">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2" data-testid="admin-status-filters">
           {[
             ["all", "All"],
             ["new", "New"],
@@ -303,6 +350,22 @@ export default function Admin() {
             </button>
           ))}
         </div>
+        <div className="flex overflow-hidden rounded-full border border-white/10" role="group" aria-label="Enquiry view" data-testid="admin-view-toggle">
+          {[["grid", "Grid", LayoutGrid], ["cards", "Cards", Rows3]].map(([key, label, Icon]) => (
+            <button
+              key={key}
+              onClick={() => setView(key)}
+              aria-pressed={view === key}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold transition-colors duration-300 ${
+                view === key ? "bg-white text-ink" : "text-dim hover:text-white"
+              }`}
+              data-testid={`admin-view-${key}`}
+            >
+              <Icon size={13} /> {label}
+            </button>
+          ))}
+        </div>
+        </div>
 
         {loading && leads.length === 0 ? (
           <div className="mt-16 flex justify-center"><Loader2 size={22} className="animate-spin text-dim" /></div>
@@ -315,6 +378,8 @@ export default function Admin() {
                 : `No ${filter} enquiries right now.`}
             </p>
           </div>
+        ) : view === "grid" ? (
+          <LeadGrid leads={filtered} onDelete={deleteLead} onStatus={setStatus} />
         ) : (
           <div className="mt-8 grid gap-4 lg:grid-cols-2">
             {filtered.map((lead) => (
