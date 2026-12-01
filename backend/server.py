@@ -470,6 +470,20 @@ def lead_alert_html(contact: "Contact") -> str:
 """
 
 
+def smtp_settings() -> dict:
+    """aiosmtplib connection kwargs. Port 465 = implicit SSL; anything else (587, 25) = STARTTLS."""
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    tls = {"use_tls": True} if port == 465 else {"start_tls": True}
+    return dict(
+        hostname=os.environ["SMTP_HOST"],
+        port=port,
+        username=os.environ["SMTP_USER"],
+        password=os.environ["SMTP_PASSWORD"],
+        timeout=15,
+        **tls,
+    )
+
+
 async def send_lead_alert_smtp(contact: "Contact"):
     smtp_user = os.environ["SMTP_USER"]
     msg = EmailMessage()
@@ -479,15 +493,7 @@ async def send_lead_alert_smtp(contact: "Contact"):
     msg["Reply-To"] = contact.email
     msg.set_content("New enquiry received. Open this email in an HTML-capable client.")
     msg.add_alternative(lead_alert_html(contact), subtype="html")
-    await aiosmtplib.send(
-        msg,
-        hostname=os.environ["SMTP_HOST"],
-        port=int(os.environ.get("SMTP_PORT", "587")),
-        username=smtp_user,
-        password=os.environ["SMTP_PASSWORD"],
-        start_tls=True,
-        timeout=15,
-    )
+    await aiosmtplib.send(msg, **smtp_settings())
     logger.info(f"Lead alert sent via SMTP for {contact.id}")
 
 
@@ -760,6 +766,170 @@ async def serve_file(file_id: str):
 
 
 # Include the router in the main app
+# ---- "Call me" landing page (/consult.html) ----
+class CallbackCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    call_phone: Optional[str] = Field(default=None, max_length=32)
+    call_date: Optional[str] = Field(default=None, max_length=10)   # YYYY-MM-DD
+    call_time: Optional[str] = Field(default=None, max_length=5)    # HH:MM (IST)
+    whatsapp_phone: Optional[str] = Field(default=None, max_length=32)
+    email: Optional[EmailStr] = None
+    website: Optional[str] = ""  # honeypot
+
+
+def normalize_phone(raw: Optional[str]) -> Optional[str]:
+    """Return E.164 (+<digits>) or None. Bare 10-digit Indian mobiles get +91."""
+    if not raw or not raw.strip():
+        return None
+    digits = re.sub(r"\D", "", raw)
+    if raw.strip().startswith("+"):
+        pass
+    elif len(digits) == 10 and digits[0] in "6789":
+        digits = "91" + digits
+    elif len(digits) == 12 and digits.startswith("91"):
+        pass
+    else:
+        raise HTTPException(status_code=422, detail="Please enter a valid phone number (10-digit mobile or with country code).")
+    if not 10 <= len(digits) <= 15:
+        raise HTTPException(status_code=422, detail="Please enter a valid phone number.")
+    return "+" + digits
+
+
+async def send_email_generic(to: str, subject: str, html_body: str, reply_to: Optional[str] = None):
+    """Send via SMTP when configured, otherwise the Emergent email API (same split as lead alerts)."""
+    if os.environ.get("SMTP_HOST"):
+        smtp_user = os.environ["SMTP_USER"]
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f'{os.environ["EMAIL_FROM_NAME"]} <{smtp_user}>'
+        msg["To"] = to
+        if reply_to:
+            msg["Reply-To"] = reply_to
+        msg.set_content("Please view this email in an HTML-capable client.")
+        msg.add_alternative(html_body, subtype="html")
+        await aiosmtplib.send(msg, **smtp_settings())
+        return
+    payload = {
+        "to": [to],
+        "subject": subject,
+        "html": html_body,
+        "from_name": os.environ["EMAIL_FROM_NAME"],
+        "contact_email": reply_to or os.environ.get("LEAD_ALERT_EMAIL", ""),
+    }
+    async with httpx.AsyncClient(timeout=30) as http:
+        resp = await http.post(
+            f"{EMAIL_BASE_URL}/api/v1/email/send",
+            headers={"X-Email-Key": os.environ["EMERGENT_EMAIL_KEY"]},
+            json=payload,
+        )
+    resp.raise_for_status()
+
+
+# DRAFT COPY — the formal email matter is still to be decided. Edit this one function to finalise it.
+def consult_confirmation_html(name: str) -> str:
+    n = html.escape(name)
+    return f"""
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:560px;">
+  <p>Dear {n},</p>
+  <p>Thank you for your interest in Vertical Infinity. We have received your request for a 60-minute consultation.</p>
+  <p>A member of our team will be in touch shortly to confirm a convenient time. In the meantime, you may reply to this email with any context you would like us to review beforehand.</p>
+  <p>Warm regards,<br>Team Vertical Infinity<br>
+  <a href="mailto:callme@verticalinfinity.in">callme@verticalinfinity.in</a> &middot; +91 86919 48779<br>
+  <a href="https://verticalinfinity.in">verticalinfinity.in</a></p>
+</div>
+"""
+
+
+async def send_whatsapp_hi(name: str, e164: str) -> str:
+    """Send 'Hi! <name>' via Twilio WhatsApp. Returns a status string; never raises."""
+    sid, token, sender = os.environ.get("TWILIO_ACCOUNT_SID"), os.environ.get("TWILIO_AUTH_TOKEN"), os.environ.get("TWILIO_WHATSAPP_FROM")
+    if not (sid and token and sender):
+        return "not_configured"
+    try:
+        async with httpx.AsyncClient(timeout=15) as http:
+            resp = await http.post(
+                f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
+                auth=(sid, token),
+                data={"From": f"whatsapp:{sender}", "To": f"whatsapp:{e164}", "Body": f"Hi! {name}"},
+            )
+        resp.raise_for_status()
+        return "sent"
+    except Exception as e:
+        logger.error(f"WhatsApp send failed: {e}")
+        return "failed"
+
+
+def callback_alert_html(doc: dict) -> str:
+    rows = "".join(
+        f'<tr><td style="color:#888;padding:4px 12px 4px 0;">{html.escape(k)}</td><td>{html.escape(str(v))}</td></tr>'
+        for k, v in [
+            ("Name", doc["name"]),
+            ("Call me", doc.get("call_phone") or "—"),
+            ("Preferred slot (IST)", f'{doc.get("call_date") or "—"} {doc.get("call_time") or ""}'.strip()),
+            ("WhatsApp", doc.get("whatsapp_phone") or "—"),
+            ("WhatsApp 'Hi!'", doc.get("whatsapp_status") or "—"),
+            ("Email", doc.get("email") or "—"),
+            ("Confirmation email", doc.get("email_status") or "—"),
+        ]
+    )
+    return f'<div style="font-family:Arial,sans-serif;font-size:14px;"><p><strong>New 60-minute consultation request</strong></p><table>{rows}</table></div>'
+
+
+@api_router.post("/callback")
+async def create_callback(payload: CallbackCreate, request: Request):
+    await ensure_startup()
+    if payload.website:  # honeypot
+        return {"ok": True}
+    call_phone = normalize_phone(payload.call_phone)
+    wa_phone = normalize_phone(payload.whatsapp_phone)
+    email = str(payload.email) if payload.email else None
+    if not (call_phone or wa_phone or email):
+        raise HTTPException(status_code=422, detail="Choose at least one way for us to reach you.")
+    if call_phone and not (payload.call_date and payload.call_time):
+        raise HTTPException(status_code=422, detail="Please pick a date and time for the call.")
+
+    ip = client_ip(request)
+    window_start = datetime.now(timezone.utc) - timedelta(seconds=CONTACT_RATE_WINDOW_SEC)
+    if await db.contact_rate.count_documents({"ip": ip, "created_at": {"$gte": window_start}}) >= CONTACT_RATE_LIMIT:
+        raise HTTPException(status_code=429, detail="Too many requests. Please try again in a few minutes.")
+    await db.contact_rate.insert_one({"ip": ip, "created_at": datetime.now(timezone.utc)})
+
+    doc = {
+        "id": str(uuid.uuid4()),
+        "name": payload.name.strip(),
+        "call_phone": call_phone,
+        "call_date": payload.call_date if call_phone else None,
+        "call_time": payload.call_time if call_phone else None,
+        "whatsapp_phone": wa_phone,
+        "email": email,
+        "whatsapp_status": None,
+        "email_status": None,
+        "follow_up": "pending",  # placeholder: follow-up flow to be designed
+        "source": "consult-landing",
+        "created_at": now_iso(),
+    }
+    if wa_phone:
+        doc["whatsapp_status"] = await send_whatsapp_hi(doc["name"], wa_phone)
+    if email:
+        try:
+            await asyncio.wait_for(
+                send_email_generic(email, "Your consultation request — Vertical Infinity", consult_confirmation_html(doc["name"]), reply_to="callme@verticalinfinity.in"),
+                timeout=15,
+            )
+            doc["email_status"] = "sent"
+        except Exception as e:
+            logger.error(f"Consult confirmation email failed: {e}")
+            doc["email_status"] = "failed"
+    await db.callbacks.insert_one(dict(doc))
+    try:
+        alert_to = os.environ.get("LEAD_ALERT_EMAIL")
+        if alert_to:
+            await asyncio.wait_for(send_email_generic(alert_to, f'New consultation request — {doc["name"]}', callback_alert_html(doc)), timeout=15)
+    except Exception as e:
+        logger.error(f"Callback team alert failed: {e}")
+    return {"ok": True, "id": doc["id"]}
+
+
 app.include_router(api_router)
 
 
