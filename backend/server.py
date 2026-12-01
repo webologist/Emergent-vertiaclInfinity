@@ -155,11 +155,13 @@ async def get_current_user(request: Request) -> UserOut:
     user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    if str(user.get("email", "")).lower() != ADMIN_GOOGLE_EMAIL:
+        raise HTTPException(status_code=401, detail="Not authenticated")
     return UserOut(**user)
 
 
 async def require_admin(user: UserOut = Depends(get_current_user)) -> UserOut:
-    if user.role != "admin":
+    if user.role != "admin" or user.email.lower() != ADMIN_GOOGLE_EMAIL:
         raise HTTPException(status_code=403, detail="Admin access required")
     return user
 
@@ -177,20 +179,6 @@ async def ensure_startup():
     await db.contact_rate.create_index("created_at", expireAfterSeconds=CONTACT_RATE_WINDOW_SEC)
     await db.contact_rate.create_index("ip")
     await db.allowed_admins.create_index("email", unique=True)
-    admin_email = os.environ["ADMIN_EMAIL"].lower()
-    admin_password = os.environ["ADMIN_PASSWORD"]
-    existing = await db.users.find_one({"email": admin_email})
-    if existing is None:
-        await db.users.insert_one({
-            "id": str(uuid.uuid4()),
-            "email": admin_email,
-            "password_hash": hash_password(admin_password),
-            "name": "Admin",
-            "role": "admin",
-            "created_at": now_iso(),
-        })
-    elif not verify_password(admin_password, existing["password_hash"]):
-        await db.users.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
     _startup_done = True
 
 
@@ -199,28 +187,10 @@ async def root():
     return {"message": "Vertical Infinity API is live"}
 
 
-@api_router.post("/auth/login", response_model=UserOut)
-async def login(payload: LoginRequest, request: Request, response: Response):
-    await ensure_startup()
-    email = payload.email.lower().strip()
-    identifier = f"{client_ip(request)}|{email}"
-    attempt = await db.login_attempts.find_one({"identifier": identifier})
-    if attempt and attempt.get("count", 0) >= MAX_LOGIN_ATTEMPTS:
-        last = datetime.fromisoformat(attempt["last_attempt"])
-        if datetime.now(timezone.utc) - last < timedelta(minutes=LOCKOUT_MINUTES):
-            raise HTTPException(status_code=429, detail="Too many failed attempts. Try again in 15 minutes.")
-        await db.login_attempts.delete_one({"identifier": identifier})
-    user = await db.users.find_one({"email": email})
-    if not user or not user.get("password_hash") or not verify_password(payload.password, user["password_hash"]):
-        await db.login_attempts.update_one(
-            {"identifier": identifier},
-            {"$inc": {"count": 1}, "$set": {"last_attempt": now_iso()}},
-            upsert=True,
-        )
-        raise HTTPException(status_code=401, detail="Invalid email or password")
-    await db.login_attempts.delete_one({"identifier": identifier})
-    issue_session_cookies(response, user["id"], email)
-    return UserOut(id=user["id"], email=user["email"], name=user["name"], role=user["role"])
+@api_router.post("/auth/login")
+async def login():
+    # Password sign-in is disabled; the admin signs in with Google only.
+    raise HTTPException(status_code=410, detail="Password sign-in is disabled. Use Sign in with Google.")
 
 
 class GoogleSessionRequest(BaseModel):
@@ -233,18 +203,16 @@ def issue_session_cookies(response: Response, user_id: str, email: str):
                         samesite=COOKIE_SAMESITE, max_age=REFRESH_TTL_DAYS * 86400, path="/")
 
 
+# The Lead Inbox admin is open to exactly one Google account.
+ADMIN_GOOGLE_EMAIL = "sunil@verticalinfinity.in"
+
+
 def env_google_emails() -> set:
-    raw = os.environ.get("ADMIN_GOOGLE_EMAILS", "")
-    allowed = {e.strip().lower() for e in raw.split(",") if e.strip()}
-    allowed.add(os.environ["ADMIN_EMAIL"].lower())
-    return allowed
+    return {ADMIN_GOOGLE_EMAIL}
 
 
 async def allowed_google_emails() -> set:
-    allowed = env_google_emails()
-    async for doc in db.allowed_admins.find({}, {"_id": 0, "email": 1}):
-        allowed.add(doc["email"])
-    return allowed
+    return {ADMIN_GOOGLE_EMAIL}
 
 
 class AccessEntry(BaseModel):
@@ -262,6 +230,7 @@ async def list_access(user: UserOut = Depends(require_admin)):
 
 @api_router.post("/admin/access", status_code=201)
 async def add_access(payload: AccessEntry, user: UserOut = Depends(require_admin)):
+    raise HTTPException(status_code=403, detail="Admin access is limited to one Google account.")
     email = payload.email.lower().strip()
     if email in await allowed_google_emails():
         raise HTTPException(status_code=409, detail="That account already has access")
@@ -774,6 +743,7 @@ class CallbackCreate(BaseModel):
     call_time: Optional[str] = Field(default=None, max_length=5)    # HH:MM (IST)
     whatsapp_phone: Optional[str] = Field(default=None, max_length=32)
     email: Optional[EmailStr] = None
+    industry: Optional[str] = Field(default=None, max_length=60)
     website: Optional[str] = ""  # honeypot
 
 
@@ -869,10 +839,157 @@ def callback_alert_html(doc: dict) -> str:
             ("WhatsApp", doc.get("whatsapp_phone") or "—"),
             ("WhatsApp 'Hi!'", doc.get("whatsapp_status") or "—"),
             ("Email", doc.get("email") or "—"),
+            ("Industry", doc.get("industry") or "—"),
             ("Confirmation email", doc.get("email_status") or "—"),
         ]
     )
     return f'<div style="font-family:Arial,sans-serif;font-size:14px;"><p><strong>New 60-minute consultation request</strong></p><table>{rows}</table></div>'
+
+
+# ---- Google Contacts sync (People API) ----
+# Needs GOOGLE_CONTACTS_CLIENT_ID / _CLIENT_SECRET / _REFRESH_TOKEN (OAuth, scope .../auth/contacts).
+_google_group_cache: dict = {}
+
+
+def google_contacts_configured() -> bool:
+    return all(os.environ.get(k) for k in ("GOOGLE_CONTACTS_CLIENT_ID", "GOOGLE_CONTACTS_CLIENT_SECRET", "GOOGLE_CONTACTS_REFRESH_TOKEN"))
+
+
+def customer_label(industry: Optional[str]) -> str:
+    return f"Customer list {industry.strip()}" if industry and industry.strip() else "Customer list"
+
+
+async def sync_callback_to_google(doc: dict) -> dict:
+    """Create the contact under the label 'Customer list <industry>'. Returns fields to store on the doc; never raises."""
+    if not google_contacts_configured():
+        return {"google_contact_status": "not_configured"}
+    try:
+        async with httpx.AsyncClient(timeout=15) as http:
+            tok = await http.post("https://oauth2.googleapis.com/token", data={
+                "client_id": os.environ["GOOGLE_CONTACTS_CLIENT_ID"],
+                "client_secret": os.environ["GOOGLE_CONTACTS_CLIENT_SECRET"],
+                "refresh_token": os.environ["GOOGLE_CONTACTS_REFRESH_TOKEN"],
+                "grant_type": "refresh_token",
+            })
+            tok.raise_for_status()
+            headers = {"Authorization": f"Bearer {tok.json()['access_token']}"}
+
+            label = customer_label(doc.get("industry"))
+            group = _google_group_cache.get(label)
+            if not group:
+                lst = await http.get("https://people.googleapis.com/v1/contactGroups", params={"pageSize": 200}, headers=headers)
+                lst.raise_for_status()
+                for g in lst.json().get("contactGroups", []):
+                    if g.get("groupType") == "USER_CONTACT_GROUP" and g.get("name") == label:
+                        group = g["resourceName"]
+                        break
+                if not group:
+                    made = await http.post("https://people.googleapis.com/v1/contactGroups", json={"contactGroup": {"name": label}}, headers=headers)
+                    made.raise_for_status()
+                    group = made.json()["resourceName"]
+                _google_group_cache[label] = group
+
+            phones = []
+            if doc.get("call_phone"):
+                phones.append({"value": doc["call_phone"], "type": "mobile"})
+            if doc.get("whatsapp_phone") and doc.get("whatsapp_phone") != doc.get("call_phone"):
+                phones.append({"value": doc["whatsapp_phone"], "type": "mobile"})
+            note = "Consultation request via /consult.html"
+            if doc.get("industry"):
+                note += f" - {doc['industry']}"
+            if doc.get("call_date"):
+                note += f" - call requested {doc['call_date']} {doc.get('call_time') or ''} IST"
+            person = {
+                "names": [{"givenName": doc["name"]}],
+                "memberships": [{"contactGroupMembership": {"contactGroupResourceName": group}}],
+                "biographies": [{"value": note.strip()}],
+            }
+            if phones:
+                person["phoneNumbers"] = phones
+            if doc.get("email"):
+                person["emailAddresses"] = [{"value": doc["email"]}]
+            res = await http.post("https://people.googleapis.com/v1/people:createContact", json=person, headers=headers)
+            res.raise_for_status()
+            return {"google_contact_status": "synced", "google_contact_id": res.json().get("resourceName"), "google_contact_label": label}
+    except Exception as e:
+        logger.error(f"Google Contacts sync failed for {doc.get('id')}: {e}")
+        return {"google_contact_status": "failed"}
+
+
+@api_router.post("/admin/callbacks/sync-contacts")
+async def sync_callbacks_to_contacts(user: UserOut = Depends(require_admin)):
+    """Backfill: push every callback not yet synced into Google Contacts."""
+    await ensure_startup()
+    if not google_contacts_configured():
+        raise HTTPException(status_code=400, detail="Google Contacts credentials are not configured.")
+    done = failed = 0
+    async for d in db.callbacks.find({"google_contact_status": {"$ne": "synced"}}, {"_id": 0}):
+        upd = await sync_callback_to_google(d)
+        await db.callbacks.update_one({"id": d["id"]}, {"$set": upd})
+        if upd["google_contact_status"] == "synced":
+            done += 1
+        else:
+            failed += 1
+    return {"synced": done, "failed": failed}
+
+
+# ---- Excel export of consult-page leads ----
+EXPORT_COLUMNS = [
+    ("Submitted (IST)", "created_at", 22), ("Name", "name", 24), ("Call number", "call_phone", 16),
+    ("Call date", "call_date", 12), ("Call time (IST)", "call_time", 14), ("WhatsApp number", "whatsapp_phone", 18),
+    ("Email", "email", 30), ("Industry", "industry", 30), ("Google Contacts label", "label", 34),
+    ("WhatsApp Hi sent", "whatsapp_status", 16), ("Confirmation email sent", "email_status", 20),
+    ("Google Contacts sync", "google_contact_status", 20), ("Follow-up status", "follow_up", 16),
+]
+
+
+def _ist_text(iso: Optional[str]) -> str:
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        return dt.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
+    except Exception:
+        return iso or ""
+
+
+def build_callbacks_xlsx(rows: list) -> bytes:
+    from io import BytesIO
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Requests"
+    ws.append([c[0] for c in EXPORT_COLUMNS])
+    for r in rows:
+        r = dict(r)
+        r["created_at"] = _ist_text(r.get("created_at"))
+        r["label"] = customer_label(r.get("industry"))
+        ws.append([("" if r.get(k) is None else str(r.get(k))) for _, k, _ in EXPORT_COLUMNS])
+    for i, (_, _, w) in enumerate(EXPORT_COLUMNS, start=1):
+        ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = w
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF", name="Arial")
+        cell.fill = PatternFill("solid", fgColor="CE1F2E")
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    ws.row_dimensions[1].height = 30
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@api_router.get("/admin/callbacks/export.xlsx")
+async def export_callbacks_xlsx(user: UserOut = Depends(require_admin)):
+    """Download every consult-page request as an Excel file (admin only)."""
+    await ensure_startup()
+    rows = [d async for d in db.callbacks.find({}, {"_id": 0}).sort("created_at", -1)]
+    data = await asyncio.to_thread(build_callbacks_xlsx, rows)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="consultation-requests-{stamp}.xlsx"'},
+    )
 
 
 @api_router.post("/callback")
@@ -902,6 +1019,7 @@ async def create_callback(payload: CallbackCreate, request: Request):
         "call_time": payload.call_time if call_phone else None,
         "whatsapp_phone": wa_phone,
         "email": email,
+        "industry": (payload.industry or "").strip() or None,
         "whatsapp_status": None,
         "email_status": None,
         "follow_up": "pending",  # placeholder: follow-up flow to be designed
@@ -921,6 +1039,12 @@ async def create_callback(payload: CallbackCreate, request: Request):
             logger.error(f"Consult confirmation email failed: {e}")
             doc["email_status"] = "failed"
     await db.callbacks.insert_one(dict(doc))
+    try:
+        upd = await asyncio.wait_for(sync_callback_to_google(doc), timeout=15)
+    except Exception as e:
+        logger.error(f"Google Contacts sync timed out: {e}")
+        upd = {"google_contact_status": "failed"}
+    await db.callbacks.update_one({"id": doc["id"]}, {"$set": upd})
     try:
         alert_to = os.environ.get("LEAD_ALERT_EMAIL")
         if alert_to:

@@ -47,26 +47,7 @@ const startGoogleSignIn = () => {
   window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
 };
 
-const LoginCard = ({ onSuccess, googleError = "" }) => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const { data } = await api.post("/api/auth/login", { email, password });
-      onSuccess(data);
-    } catch (err) {
-      setError(formatApiErrorDetail(err.response?.data?.detail) || err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
+const LoginCard = ({ googleError = "" }) => {
   return (
     <div className="flex min-h-screen items-center justify-center px-6" data-testid="admin-login-page">
       <div className="w-full max-w-sm">
@@ -77,48 +58,8 @@ const LoginCard = ({ onSuccess, googleError = "" }) => {
             <div className="mt-1 text-xs text-dim">Vertical Infinity — admin access</div>
           </div>
         </div>
-        <form onSubmit={submit} className="mt-8 space-y-4 rounded-2xl border border-white/10 bg-surface p-7">
-          <div>
-            <label htmlFor="admin-email" className="text-xs uppercase tracking-widest text-dim">Email</label>
-            <input
-              id="admin-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-2 w-full rounded-lg border border-white/10 bg-ink px-4 py-3 text-sm text-white outline-none transition-colors duration-300 focus:border-crimson"
-              placeholder="admin@verticalinfinity.in"
-              data-testid="admin-email-input"
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-password" className="text-xs uppercase tracking-widest text-dim">Password</label>
-            <input
-              id="admin-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-2 w-full rounded-lg border border-white/10 bg-ink px-4 py-3 text-sm text-white outline-none transition-colors duration-300 focus:border-crimson"
-              placeholder="••••••••••"
-              data-testid="admin-password-input"
-            />
-          </div>
-          {error && (
-            <p className="text-xs text-crimson" role="alert" data-testid="admin-login-error">{error}</p>
-          )}
-          <button
-            type="submit"
-            disabled={busy}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-ink transition-colors duration-300 hover:bg-crimson hover:text-cwhite disabled:opacity-60"
-            data-testid="admin-login-submit"
-          >
-            {busy && <Loader2 size={15} className="animate-spin" />}
-            Sign in
-          </button>
-          <div className="flex items-center gap-3 text-[11px] uppercase tracking-widest text-dim">
-            <span className="h-px flex-1 bg-white/10" /> or <span className="h-px flex-1 bg-white/10" />
-          </div>
+        <div className="mt-8 space-y-4 rounded-2xl border border-white/10 bg-surface p-7">
+          <p className="text-sm text-dim">Sign in with the authorised Google account to continue.</p>
           <button
             type="button"
             onClick={startGoogleSignIn}
@@ -130,7 +71,7 @@ const LoginCard = ({ onSuccess, googleError = "" }) => {
           {googleError && (
             <p className="text-xs text-crimson" role="alert" data-testid="admin-google-error">{googleError}</p>
           )}
-        </form>
+        </div>
         <a href="/" className="mt-6 flex items-center gap-2 text-xs text-dim transition-colors duration-300 hover:text-white" data-testid="admin-back-link">
           <ArrowLeft size={13} /> Back to site
         </a>
@@ -303,7 +244,7 @@ export default function Admin() {
     );
   }
 
-  if (user === false) return <LoginCard onSuccess={setUser} googleError={googleError} />;
+  if (user === false) return <LoginCard googleError={googleError} />;
 
   return (
     <div className="min-h-screen pb-24" data-testid="admin-inbox-page">
