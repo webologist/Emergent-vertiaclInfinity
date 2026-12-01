@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
+<title>Book a 60-minute consultation | Vertical Infinity</title>
+<meta name="description" content="AI-enabled digital partner since 2003. Talk to us for a 60-minute consultation on workflow automation, product development and legacy modernization.">
+<link rel="icon" href="/vi-logo.png" type="image/png">
+<link rel="canonical" href="https://verticalinfinity.in/consult.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#f7f7f5;--surface:#ffffff;--line:rgba(0,0,0,.12);--fg:#0a0a0a;--dim:#52525b;--red:#CE1F2E;--gold:#9a6b12}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--ink);color:var(--fg);font:16px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+header img{height:34px;display:block}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--red);color:#fff;border:0;border-radius:999px;padding:13px 24px;font:600 15px Inter,sans-serif;text-decoration:none;cursor:pointer;transition:transform .15s,filter .15s}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid rgba(0,0,0,.2)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.overline{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--red);font-weight:600}
+h1{font-size:clamp(34px,6vw,64px);line-height:1.05;letter-spacing:-.035em;font-weight:800;margin:14px 0 18px}
+h1 em{font-style:normal;color:var(--red)}
+h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.025em;font-weight:800;margin:0 0 10px}
+.hero{padding:48px 0 56px}.hero p.lead{max-width:640px;color:var(--dim);font-size:18px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.offer{font-size:clamp(22px,3vw,28px);font-weight:800;letter-spacing:-.02em;margin:40px 0 0}.offer em{font-style:normal;color:var(--red)}
+.stats{display:flex;flex-wrap:wrap;gap:28px;margin-top:36px;color:var(--dim);font-size:14px}
+.stats b{display:block;color:var(--fg);font-size:26px;letter-spacing:-.02em}
+.cta-row{align-items:center}
+.text-link{font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(0,0,0,.25);padding:6px 4px}
+.text-link:hover{color:var(--red);text-decoration-color:var(--red)}
+header .sm{display:none}
+@media(max-width:520px){
+  header .lg{display:none}header .sm{display:inline}header .btn{padding:10px 18px;white-space:nowrap}
+  .stats{gap:18px;flex-wrap:nowrap}.stats b{font-size:21px}.stats div{font-size:12px}
+  /* keep everything down to the stats on the first phone screen */
+  header{padding:12px 0}header img{height:28px}
+  .hero{padding:14px 0 40px}
+  .hero .overline{font-size:11px;letter-spacing:.14em}
+  h1{font-size:31px;margin:8px 0 10px}
+  .hero p.lead{font-size:15px;line-height:1.55;margin:0}
+  .offer{font-size:19px;margin-top:16px;line-height:1.35}
+  .cta-row{margin-top:12px;gap:10px;flex-wrap:nowrap}
+  .cta-row .btn{padding:11px 18px;font-size:14px;white-space:nowrap}
+  .text-link{font-size:14px;white-space:nowrap}
+  .stats{margin-top:18px}
+}
+section{padding:56px 0;border-top:1px solid var(--line)}
+.grid{display:grid;gap:14px;margin-top:26px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px}
+.card h3{margin:0 0 8px;font-size:18px}.card p{margin:0;color:var(--dim);font-size:15px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
+.industries{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.industries span{border:1px solid var(--line);border-radius:999px;padding:7px 16px;font-size:14px;color:var(--fg)}
+.note{color:var(--dim);font-size:13px;margin-top:14px}
+.split{display:grid;gap:34px;grid-template-columns:1fr;align-items:start}
+@media(min-width:900px){.split{grid-template-columns:1fr 1.05fr}}
+.contact-list{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:12px}
+.contact-list a{font-size:18px;text-decoration:none;border-bottom:1px solid var(--line)}
+.contact-list a:hover{color:var(--red)}
+form{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px;display:grid;gap:18px}
+label.field{display:grid;gap:6px;font-size:13px;color:var(--dim)}
+input[type=text],input[type=tel],input[type=email],input[type=date],input[type=time]{width:100%;background:#fff;color:var(--fg);border:1px solid rgba(0,0,0,.2);border-radius:10px;padding:12px 14px;font:16px Inter,sans-serif;color-scheme:light}
+input:focus{outline:2px solid var(--red);outline-offset:1px;border-color:transparent}
+.opt{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px}
+.opt.on{border-color:rgba(206,31,46,.6)}
+.opt-head{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+.opt-head input{accent-color:var(--red);width:18px;height:18px}
+.opt-body{display:none;gap:10px}.opt.on .opt-body{display:grid}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.same{font-size:13px;color:var(--dim);display:flex;gap:8px;align-items:center}
+.hp{position:absolute;left:-9999px;height:0;overflow:hidden}
+#msg{min-height:22px;font-size:14px}#msg.err{color:#b91c1c}#msg.ok{color:#15803d}
+.ok-box{display:none;text-align:center;padding:30px 10px}.ok-box.show{display:block}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);font-size:13px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="https://verticalinfinity.in/" aria-label="Vertical Infinity home"><img src="/vi-logo.png" alt="Vertical Infinity"></a>
+    <a class="btn ghost" href="tel:+918691948779" aria-label="Call +91 86919 48779"><span class="lg">Call +91 86919 48779</span><span class="sm">Call us</span></a>
+  </header>
+
+  <div class="hero">
+    <span class="overline">AI-Enabled Digital Partner since 2003</span>
+    <h1>We automate work, build products and <em>modernize Business.</em></h1>
+    <p class="lead">Vertical Infinity helps SaaS, Education, Media &amp; Publishing and eCommerce businesses run better with technology, without losing ownership of their code or their data.</p>
+    <p class="offer">Free <em>60 minutes</em> consultation. Leave with a clear plan.</p>
+    <div class="cta-row">
+      <a class="btn" href="#book">Request a Call Back</a>
+      <a class="text-link" href="https://www.verticalinfinity.in/">Know more about us &rarr;</a>
+    </div>
+    <div class="stats"><div><b>23+</b>years building</div><div><b>4.9/5</b>on Google</div><div><b>Since 2003</b>Mumbai</div></div>
+  </div>
+
+  <section id="samples">
+    <span class="overline">How we can collaborate</span>
+    <h2>A few ways a first conversation can go</h2>
+    <div class="grid g2">
+      <div class="card"><span class="tag">Automation</span><h3>Orders to invoices to updates, hands-free</h3><p>Connect your store, accounts and messaging so an order triggers the invoice, the stock update and the customer notification on its own.</p></div>
+      <div class="card"><span class="tag">Product</span><h3>From idea to a first working version</h3><p>Shape the idea, agree a lean scope and ship a usable first version you can put in front of real customers.</p></div>
+      <div class="card"><span class="tag">Modernization</span><h3>A health check for an ageing application</h3><p>A clear map of what is risky, what is slow and what can wait, with a phased plan that keeps the business running.</p></div>
+      <div class="card"><span class="tag">AI</span><h3>Put AI to work where it actually pays off</h3><p>Support assistants, document handling and internal copilots, chosen by the problem and not by the hype.</p></div>
+    </div>
+    <p class="note">Illustrative examples of the kind of work we discuss. Your consultation is shaped around your own situation.</p>
+  </section>
+
+  <section id="book">
+    <div class="split">
+      <div>
+        <span class="overline">Book a consultation</span>
+        <h2>Call us for 60 minutes of focused advice</h2>
+        <p style="color:var(--dim)">Tell us how you'd like to be reached. Pick one, two or all three.</p>
+        <ul class="contact-list">
+          <li><a href="tel:+918691948779">+91 86919 48779</a></li>
+          <li><a href="mailto:callme@verticalinfinity.in">callme@verticalinfinity.in</a></li>
+          <li><a href="https://wa.me/918691948779?text=Hi%20Vertical%20Infinity%2C%20I'd%20like%20a%2060-minute%20consultation." target="_blank" rel="noopener">WhatsApp us</a></li>
+        </ul>
+      </div>
+
+      <form id="f" novalidate>
+        <div id="formBody" style="display:grid;gap:18px">
+          <label class="field">Your name
+            <input type="text" id="name" name="name" autocomplete="name" required maxlength="120" placeholder="Your name">
+          </label>
+
+          <div class="opt" id="o-call">
+            <label class="opt-head"><input type="checkbox" id="c-call"> Call me</label>
+            <div class="opt-body">
+              <label class="field">Phone number
+                <input type="tel" id="call_phone" autocomplete="tel" inputmode="tel" placeholder="98765 43210">
+              </label>
+              <div class="row2" id="slot" style="display:none">
+                <label class="field">Preferred date<input type="date" id="call_date"></label>
+                <label class="field">Preferred time (IST)<input type="time" id="call_time"></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="opt" id="o-wa">
+            <label class="opt-head"><input type="checkbox" id="c-wa"> WhatsApp me</label>
+            <div class="opt-body">
+              <label class="field">WhatsApp number
+                <input type="tel" id="wa_phone" inputmode="tel" placeholder="98765 43210">
+              </label>
+              <label class="same"><input type="checkbox" id="same"> Same as my call number</label>
+            </div>
+          </div>
+
+          <div class="opt" id="o-em">
+            <label class="opt-head"><input type="checkbox" id="c-em"> Email me</label>
+            <div class="opt-body">
+              <label class="field">Email address
+                <input type="email" id="email" autocomplete="email" placeholder="you@company.com">
+              </label>
+            </div>
+          </div>
+
+          <div class="hp" aria-hidden="true"><label>Website<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+          <button class="btn" type="submit" id="go">Request my consultation</button>
+          <div id="msg" role="status" aria-live="polite"></div>
+        </div>
+        <div class="ok-box" id="done"><h2>Thank you!</h2><p style="color:var(--dim)">We have your request and will be in touch shortly.</p></div>
+      </form>
+    </div>
+  </section>
+
+  <footer>
+    <span>&copy; 2003&ndash;2026 Vertical Infinity Pvt. Ltd. &middot; Borivali West, Mumbai 400103</span>
+    <span><a href="https://verticalinfinity.in/privacy-policy">Privacy</a> &middot; <a href="https://verticalinfinity.in/">verticalinfinity.in</a></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var form=$('f'), msg=$('msg'), go=$('go');
+  var today=new Date(); today.setMinutes(today.getMinutes()-today.getTimezoneOffset());
+  $('call_date').min=today.toISOString().slice(0,10);
+
+  function digits(s){return (s||'').replace(/\D/g,'')}
+  function validPhone(s){var d=digits(s);return d.length>=10&&d.length<=15}
+
+  [['c-call','o-call'],['c-wa','o-wa'],['c-em','o-em']].forEach(function(p){
+    $(p[0]).addEventListener('change',function(){$(p[1]).classList.toggle('on',this.checked)});
+  });
+  // Ask for date & time only once a plausible call number is entered.
+  function syncSlot(){$('slot').style.display=($('c-call').checked&&validPhone($('call_phone').value))?'grid':'none'}
+  $('call_phone').addEventListener('input',function(){syncSlot(); if($('same').checked)$('wa_phone').value=this.value});
+  $('c-call').addEventListener('change',syncSlot);
+  $('same').addEventListener('change',function(){ if(this.checked){$('wa_phone').value=$('call_phone').value} });
+
+  function show(t,cls){msg.textContent=t;msg.className=cls||''}
+
+  form.addEventListener('submit',function(e){
+    e.preventDefault(); show('');
+    var name=$('name').value.trim();
+    if(!name) return show('Please tell us your name.','err');
+    var useCall=$('c-call').checked,useWa=$('c-wa').checked,useEm=$('c-em').checked;
+    if(!(useCall||useWa||useEm)) return show('Choose at least one way for us to reach you.','err');
+    var body={name:name,website:$('website').value};
+    if(useCall){
+      if(!validPhone($('call_phone').value)) return show('Please enter a valid phone number to call.','err');
+      if(!$('call_date').value||!$('call_time').value) return show('Please pick a date and time for the call.','err');
+      body.call_phone=$('call_phone').value; body.call_date=$('call_date').value; body.call_time=$('call_time').value;
+    }
+    if(useWa){
+      if(!validPhone($('wa_phone').value)) return show('Please enter a valid WhatsApp number.','err');
+      body.whatsapp_phone=$('wa_phone').value;
+    }
+    if(useEm){
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($('email').value.trim())) return show('Please enter a valid email address.','err');
+      body.email=$('email').value.trim();
+    }
+    go.disabled=true; go.textContent='Sending…';
+    fetch('/api/callback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})})
+      .then(function(res){
+        if(!res.ok){
+          var d=res.j&&res.j.detail; if(Array.isArray(d)) d='Please check the details you entered.';
+          throw new Error(d||'Something went wrong. Please call us on +91 86919 48779.');
+        }
+        $('formBody').style.display='none'; $('done').classList.add('show');
+        if(typeof gtag==='function') gtag('event','consult_request');
+      })
+      .catch(function(err){show(err.message,'err'); go.disabled=false; go.textContent='Request my consultation';});
+  });
+})();
+</script>
+</body>
+</html>
