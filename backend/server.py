@@ -1008,6 +1008,12 @@ def build_callbacks_xlsx(rows: list) -> bytes:
     return buf.getvalue()
 
 
+@api_router.get("/admin/callbacks")
+async def list_callbacks(user: UserOut = Depends(require_admin)):
+    await ensure_startup()
+    return [d async for d in db.callbacks.find({}, {"_id": 0}).sort("created_at", -1).limit(500)]
+
+
 @api_router.get("/admin/callbacks/export.xlsx")
 async def export_callbacks_xlsx(user: UserOut = Depends(require_admin)):
     """Download every consult-page request as an Excel file (admin only)."""
