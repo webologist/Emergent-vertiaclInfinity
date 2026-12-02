@@ -100,7 +100,7 @@ export default function ServicePage({ config }) {
         <section className="relative overflow-hidden pt-32 pb-20 md:pt-40 md:pb-28" data-testid={`${cfg.slug}-hero`}>
           <div className="pointer-events-none absolute right-[6%] top-16 -z-10 hidden h-[440px] w-[440px] items-center justify-center lg:right-[10%] md:flex" aria-hidden="true">
             <div className="vi-8-glow absolute h-[70%] w-[70%] rounded-full bg-crimson/20 blur-[100px]" />
-            <img src="/vi-8-hero.png" alt="" className="vi-8-float h-full w-auto object-contain opacity-70" draggable={false} />
+            <img src="/vi-8-hero.gif" alt="" className="vi-8-float h-full w-auto object-contain opacity-70" draggable={false} />
           </div>
           <div className="container-x">
             <nav className="mb-8 flex items-center gap-2 text-xs text-dim" aria-label="Breadcrumb" data-testid={`${cfg.slug}-breadcrumb`}>

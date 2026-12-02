@@ -11,7 +11,7 @@ export const NAV = {
 };
 
 export const HERO = {
-  image: "/vi-8-hero.png",
+  image: "/vi-8-hero.gif",
   overline: "Build. Automate. Scale.",
   lines: ["AI-Enabled Digital", "Partner. That Moves", "Businesses Forward."],
   accentWord: "Businesses Forward.",
