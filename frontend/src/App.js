@@ -90,6 +90,10 @@ function AnalyticsTracker() {
         page_title: document.title,
       });
     }
+    // The prerendered HTML already carries a canonical tag and React 19 adds its own on hydration,
+    // which leaves two identical tags in <head>. Keep only the newest one.
+    const canonicals = document.head.querySelectorAll('link[rel="canonical"]');
+    for (let i = 0; i < canonicals.length - 1; i += 1) canonicals[i].remove();
   }, [location.pathname, location.search]);
   return null;
 }

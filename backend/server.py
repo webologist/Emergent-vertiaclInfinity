@@ -53,6 +53,7 @@ class ContactCreate(BaseModel):
     company: Optional[str] = Field(default="", max_length=160)
     message: str = Field(..., max_length=4000)
     topic: Optional[str] = Field(default="General", max_length=80)
+    source: Optional[str] = Field(default="", max_length=80)  # "How did you find us?"
     website: Optional[str] = Field(default="", max_length=200)  # honeypot — must stay empty
 
     @field_validator("name", "message")
@@ -74,6 +75,11 @@ class ContactCreate(BaseModel):
         v = (v or "").strip()
         return v or "General"
 
+    @field_validator("source", mode="before")
+    @classmethod
+    def _norm_source(cls, v):
+        return (v or "").strip()
+
 
 class Contact(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -84,6 +90,7 @@ class Contact(BaseModel):
     company: str = ""
     message: str
     topic: str = "General"
+    source: str = ""
     status: str = "new"
     created_at: str = Field(default_factory=now_iso)
 
@@ -467,6 +474,7 @@ def lead_alert_html(contact: "Contact") -> str:
     email = html.escape(contact.email)
     topic = html.escape(contact.topic)
     company = html.escape(contact.company) if contact.company else "—"
+    source = html.escape(contact.source) if contact.source else "—"
     message = html.escape(contact.message)
     return f"""
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f2;padding:32px 0;font-family:Arial,Helvetica,sans-serif;">
@@ -482,6 +490,7 @@ def lead_alert_html(contact: "Contact") -> str:
           <tr><td width="110" style="color:#888;">Topic</td><td><span style="background:#CE1F2E;color:#fff;padding:2px 10px;border-radius:99px;font-size:12px;">{topic}</span></td></tr>
           <tr><td style="color:#888;">Email</td><td><a href="mailto:{email}" style="color:#CE1F2E;">{email}</a></td></tr>
           <tr><td style="color:#888;">Company</td><td>{company}</td></tr>
+          <tr><td style="color:#888;">Found us via</td><td>{source}</td></tr>
           <tr><td style="color:#888;vertical-align:top;">Message</td><td style="line-height:1.55;">{message}</td></tr>
         </table>
         <p style="margin:22px 0 0;font-size:12px;color:#888;">Reply to this email to answer {name} directly, or open your Lead Inbox.</p>

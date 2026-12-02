@@ -20,6 +20,9 @@ export function WhatsAppFloat() {
       href={`https://wa.me/${number}?text=${WA_TEXT}`}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => {
+        if (typeof window.gtag === "function") window.gtag("event", "whatsapp_click", { location: "floating_button" });
+      }}
       initial={{ opacity: 0, scale: 0.6, y: 20 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 420, damping: 24, delay: 0.8 }}
