@@ -71,6 +71,11 @@ function ContactDetails() {
                     href={d.href}
                     target={d.external ? "_blank" : undefined}
                     rel={d.external ? "noopener noreferrer" : undefined}
+                    onClick={() => {
+                      if (typeof window.gtag !== "function") return;
+                      if (d.label === "WhatsApp") window.gtag("event", "whatsapp_click", { location: "contact_section" });
+                      if (d.label === "Email") window.gtag("event", "email_click", { location: "contact_section" });
+                    }}
                     className="underline decoration-white/20 underline-offset-4 transition-colors hover:text-crimson hover:decoration-crimson"
                     data-testid={`contact-${d.label.toLowerCase()}-link`}
                   >
@@ -100,7 +105,8 @@ function ContactDetails() {
 
 function ContactForm() {
   const CONTACT = useContent("contact", CONTACT_DEFAULT);
-  const [form, setForm] = useState({ name: "", email: "", company: "", message: "", topic: "General", website: "" });
+  const EMPTY_FORM = { name: "", email: "", company: "", message: "", topic: "General", source: "", website: "" };
+  const [form, setForm] = useState(EMPTY_FORM);
   const [status, setStatus] = useState("idle"); // idle | loading | done
 
   const update = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -115,8 +121,11 @@ function ContactForm() {
     try {
       await axios.post(`${API}/contact`, form);
       setStatus("done");
+      if (typeof window.gtag === "function") {
+        window.gtag("event", "generate_lead", { form_type: form.topic, lead_source: form.source || "not_given" });
+      }
       toast.success("Message received — we'll be in touch over coffee soon.");
-      setForm({ name: "", email: "", company: "", message: "", topic: "General", website: "" });
+      setForm(EMPTY_FORM);
       setTimeout(() => setStatus("idle"), 2500);
     } catch (err) {
       setStatus("idle");
@@ -174,6 +183,21 @@ function ContactForm() {
       <div className="mt-4">
         <Field label="Company">
           <Input value={form.company} onChange={update("company")} placeholder="Company Inc." data-testid="contact-company-input" className="border-white/15 bg-transparent focus-visible:ring-crimson" />
+        </Field>
+      </div>
+      <div className="mt-4">
+        <Field label="How did you find us?">
+          <select
+            value={form.source}
+            onChange={update("source")}
+            data-testid="contact-source-select"
+            className="h-10 w-full rounded-md border border-white/15 bg-transparent px-3 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson"
+          >
+            <option value="" className="bg-ink">Select (optional)</option>
+            {["Google search", "LinkedIn", "Referral", "Event or visiting card", "Other"].map((s) => (
+              <option key={s} value={s} className="bg-ink">{s}</option>
+            ))}
+          </select>
         </Field>
       </div>
       <div className="mt-4 flex-1">
