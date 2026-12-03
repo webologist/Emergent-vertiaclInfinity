@@ -261,3 +261,56 @@ body {
 .blog-rich pre { background: rgb(var(--c-elevated)); border: 1px solid rgb(var(--c-fg) / 0.12); border-radius: 0.75rem; padding: 1rem 1.1rem; margin: 0 0 1.25rem; overflow-x: auto; font-size: 0.9em; }
 .blog-rich pre code { background: none; padding: 0; }
 .blog-rich hr { border: 0; border-top: 1px solid rgb(var(--c-fg) / 0.12); margin: 2rem 0; }
+/* Picker labels for the editor's font / size selectors, and rendering of the styling it can apply */
+.blog-rich-editor .ql-snow .ql-picker.ql-font { width: 9.5rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size { width: 5rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item::before { content: "Font"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item::before { content: "Size"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="Outfit"]::before { content: "Outfit"; font-family: "Outfit"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="Outfit"]::before { content: "Outfit"; font-family: "Outfit"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="Manrope"]::before { content: "Manrope"; font-family: "Manrope"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="Manrope"]::before { content: "Manrope"; font-family: "Manrope"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="Georgia"]::before { content: "Georgia"; font-family: "Georgia"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="Georgia"]::before { content: "Georgia"; font-family: "Georgia"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="Times New Roman"]::before { content: "Times New Roman"; font-family: "Times New Roman"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="Times New Roman"]::before { content: "Times New Roman"; font-family: "Times New Roman"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="Arial"]::before { content: "Arial"; font-family: "Arial"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="Arial"]::before { content: "Arial"; font-family: "Arial"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="Verdana"]::before { content: "Verdana"; font-family: "Verdana"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="Verdana"]::before { content: "Verdana"; font-family: "Verdana"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-label[data-value="Courier New"]::before { content: "Courier New"; font-family: "Courier New"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-font .ql-picker-item[data-value="Courier New"]::before { content: "Courier New"; font-family: "Courier New"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="12px"]::before { content: "12"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="12px"]::before { content: "12"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="14px"]::before { content: "14"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="14px"]::before { content: "14"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="16px"]::before { content: "16"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="16px"]::before { content: "16"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="18px"]::before { content: "18"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="18px"]::before { content: "18"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="20px"]::before { content: "20"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="20px"]::before { content: "20"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="24px"]::before { content: "24"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="24px"]::before { content: "24"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="32px"]::before { content: "32"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="32px"]::before { content: "32"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="40px"]::before { content: "40"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="40px"]::before { content: "40"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item::before { content: "Normal"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before { content: "Heading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before { content: "Heading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before { content: "Subheading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before { content: "Subheading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="4"]::before { content: "Small heading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="4"]::before { content: "Small heading"; }
+.blog-rich sub, .blog-rich-editor .ql-editor sub { font-size: 0.75em; vertical-align: sub; }
+.blog-rich sup, .blog-rich-editor .ql-editor sup { font-size: 0.75em; vertical-align: super; }
+.blog-rich s, .blog-rich-editor .ql-editor s { text-decoration: line-through; }
+.blog-rich .ql-indent-1, .blog-rich-editor .ql-editor .ql-indent-1 { padding-left: 3em; }
+.blog-rich .ql-indent-2, .blog-rich-editor .ql-editor .ql-indent-2 { padding-left: 6em; }
+.blog-rich .ql-indent-3, .blog-rich-editor .ql-editor .ql-indent-3 { padding-left: 9em; }
+.blog-rich .ql-indent-4, .blog-rich-editor .ql-editor .ql-indent-4 { padding-left: 12em; }
+.blog-rich .ql-indent-5, .blog-rich-editor .ql-editor .ql-indent-5 { padding-left: 15em; }
+.blog-rich .ql-indent-6, .blog-rich-editor .ql-editor .ql-indent-6 { padding-left: 18em; }
+.blog-rich .ql-indent-7, .blog-rich-editor .ql-editor .ql-indent-7 { padding-left: 21em; }
+.blog-rich .ql-indent-8, .blog-rich-editor .ql-editor .ql-indent-8 { padding-left: 24em; }

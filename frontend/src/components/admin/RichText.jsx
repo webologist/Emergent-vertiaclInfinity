@@ -1,14 +1,36 @@
-import ReactQuill from "react-quill-new";
+import ReactQuill, { Quill } from "react-quill-new";
 import "react-quill-new/dist/quill.snow.css";
 
-// Rich-text field for blog story sections. Loaded lazily (Quill touches `document` at import time).
-// Headings start at H3 because each story section already has an H2 title.
-// The editor area uses the same `blog-rich` typography as the public article, so what you see is what is published.
+// Fonts and sizes the editor offers. Saved as inline styles, so the public page renders them as written.
+export const FONTS = ["Outfit", "Manrope", "Georgia", "Times New Roman", "Arial", "Verdana", "Courier New"];
+export const SIZES = ["12px", "14px", "16px", "18px", "20px", "24px", "32px", "40px"];
+
+const Font = Quill.import("attributors/style/font");
+Font.whitelist = FONTS;
+Quill.register(Font, true);
+const Size = Quill.import("attributors/style/size");
+Size.whitelist = SIZES;
+Quill.register(Size, true);
+Quill.register(Quill.import("attributors/style/align"), true);
+
 const MODULES = {
-  toolbar: [[{ header: [3, 4, false] }], ["bold", "italic", "underline"], [{ list: "ordered" }, { list: "bullet" }], ["blockquote", "link"], ["clean"]],
+  toolbar: [
+    [{ font: [false, ...FONTS] }, { size: [false, ...SIZES] }],
+    [{ header: [2, 3, 4, false] }],
+    ["bold", "italic", "underline", "strike"],
+    [{ color: [] }, { background: [] }],
+    [{ script: "sub" }, { script: "super" }],
+    [{ align: [] }],
+    [{ list: "ordered" }, { list: "bullet" }, { indent: "-1" }, { indent: "+1" }],
+    ["blockquote", "code", "link"],
+    ["clean"],
+  ],
 };
-const FORMATS = ["header", "bold", "italic", "underline", "list", "blockquote", "link"];
-const isEmptyHtml = (v) => !v || /^(<p>(<br>|\s)*<\/p>\s*)*$/.test(v);
+const FORMATS = [
+  "font", "size", "header", "bold", "italic", "underline", "strike", "color", "background",
+  "script", "align", "list", "indent", "blockquote", "code", "link",
+];
+const isEmptyHtml = (v) => !v || /^(<p[^>]*>(<br>|\s)*<\/p>\s*)*$/.test(v);
 
 export default function RichText({ value, onChange, placeholder = "", testId }) {
   return (

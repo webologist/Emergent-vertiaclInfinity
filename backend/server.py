@@ -1076,11 +1076,42 @@ BLOG_LIST_ITEM_MAX = 1200
 # which is kept as is and shown as paragraphs.
 BLOG_RICH_FIELDS = {"client_intro", "issue", "solution", "results", "tradeoffs"}
 BLOG_RICH_MAX = 30000
-BLOG_HTML_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "s", "a", "ul", "ol", "li", "h2", "h3", "h4", "blockquote", "code", "pre", "hr"}
+BLOG_HTML_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "s", "a", "ul", "ol", "li", "h2", "h3", "h4", "blockquote", "code", "pre", "hr", "span", "sub", "sup"}
+
+# Inline styling the editor can apply. Only these CSS properties survive, each with a strict value shape.
+BLOG_STYLE_TAGS = ("p", "span", "h2", "h3", "h4", "li", "blockquote", "a")
+_BLOG_COLOR = r"(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)|[a-zA-Z]{3,20})"
+BLOG_STYLE_RULES = {
+    "color": re.compile(rf"^{_BLOG_COLOR}$"),
+    "background-color": re.compile(rf"^{_BLOG_COLOR}$"),
+    "font-size": re.compile(r"^\d{1,3}(?:\.\d{1,2})?(?:px|em|rem|%)$"),
+    "font-family": re.compile(r"^[A-Za-z0-9 ,'\"-]{1,80}$"),
+    "text-align": re.compile(r"^(?:left|center|right|justify)$"),
+}
+BLOG_INDENT_CLASSES = {f"ql-indent-{n}" for n in range(1, 9)}
+
+
+def _blog_attr_filter(tag, attr, value):
+    """Keep only whitelisted CSS declarations in a style attribute; everything else passes through."""
+    if attr != "style":
+        return value
+    kept = []
+    for decl in value.split(";"):
+        if ":" not in decl:
+            continue
+        prop, val = decl.split(":", 1)
+        prop, val = prop.strip().lower(), val.strip()
+        rule = BLOG_STYLE_RULES.get(prop)
+        if rule and rule.match(val) and not re.search(r"url|expression|javascript|import|@", val, re.I):
+            kept.append(f"{prop}: {val}")
+    return "; ".join(kept) + ";" if kept else None
 
 
 def _blog_fix_quill_lists(h: str) -> str:
-    """Quill 2 writes every list as <ol><li data-list="bullet|ordered">. Turn those into real <ul>/<ol> lists."""
+    """Quill 2 writes every list as <ol><li data-list="bullet|ordered">. Turn those into real <ul>/<ol> lists,
+    keeping the indent level as a class."""
+    h = re.sub(r'<span class="ql-ui"[^>]*></span>', "", h)
+
     def fix(m):
         items = re.findall(r"<li([^>]*)>(.*?)</li>", m.group(0), re.S)
         if not items:
@@ -1092,7 +1123,8 @@ def _blog_fix_quill_lists(h: str) -> str:
                 out.append(f"<{kind}>{''.join(buf)}</{kind}>")
                 buf = []
             kind = k
-            buf.append(f"<li>{body}</li>")
+            ind = re.search(r"ql-indent-[1-8]", attrs)
+            buf.append(f'<li class="{ind.group(0)}">{body}</li>' if ind else f"<li>{body}</li>")
         if buf:
             out.append(f"<{kind}>{''.join(buf)}</{kind}>")
         return "".join(out)
@@ -1110,12 +1142,14 @@ def blog_clean_html(value) -> str:
     out = nh3.clean(
         v,
         tags=BLOG_HTML_TAGS,
-        attributes={"a": {"href", "title"}},
+        attributes={**{t: {"style"} for t in BLOG_STYLE_TAGS}, "a": {"href", "title", "style"}},
+        attribute_filter=_blog_attr_filter,
+        allowed_classes={t: BLOG_INDENT_CLASSES for t in ("p", "li", "h2", "h3", "h4", "blockquote")},
         url_schemes={"http", "https", "mailto", "tel"},
         link_rel="noopener noreferrer",
         strip_comments=True,
     )
-    out = re.sub(r"<(p|h2|h3|h4|li|blockquote)>(?:\s|<br\s*/?>|&nbsp;)*</\1>", "", out)  # drop empty blocks
+    out = re.sub(r"<(p|h2|h3|h4|li|blockquote)(?:\s[^>]*)?>(?:\s|<br\s*/?>|&nbsp;)*</\1>", "", out)  # drop empty blocks
     if not re.sub(r"<[^>]*>|&nbsp;|\s", "", out):
         return ""
     return out.strip()
