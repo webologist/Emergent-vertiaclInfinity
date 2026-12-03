@@ -5,6 +5,7 @@ import Nav from "@/components/sections/Nav";
 import Footer from "@/components/sections/Footer";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { Reveal } from "@/components/Reveal";
+import { useJsonLd } from "@/lib/jsonld";
 
 const ORIGIN = "https://verticalinfinity.in";
 
@@ -52,6 +53,42 @@ export default function BlogPost({ post, notice = "" }) {
   const hidden = post.noindex || !!notice;
   const hasBody = sections.length > 0 || post.tags.length > 0 || !!post.disclosure;
 
+  // Structured data for search engines. Skipped for hidden (noindex or preview) posts.
+  useJsonLd(
+    `post-${post.slug}`,
+    hidden || !post.slug
+      ? null
+      : [
+          {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            headline: (post.plainTitle || post.docTitle).slice(0, 110),
+            ...(post.metaDescription ? { description: post.metaDescription } : {}),
+            image: [ogImage],
+            ...(post.datePublished ? { datePublished: post.datePublished } : {}),
+            ...(post.dateModified ? { dateModified: post.dateModified } : {}),
+            ...(post.keywords ? { keywords: post.keywords } : {}),
+            mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+            author: { "@type": "Organization", name: "Vertical Infinity", url: ORIGIN },
+            publisher: {
+              "@type": "Organization",
+              name: "Vertical Infinity",
+              url: ORIGIN,
+              logo: { "@type": "ImageObject", url: `${ORIGIN}/vi-logo-horizontal.png` },
+            },
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: `${ORIGIN}/` },
+              { "@type": "ListItem", position: 2, name: "Blog", item: `${ORIGIN}/blog` },
+              { "@type": "ListItem", position: 3, name: post.breadcrumb, item: canonical },
+            ],
+          },
+        ],
+  );
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [post.path]);
@@ -86,7 +123,7 @@ export default function BlogPost({ post, notice = "" }) {
               <nav className="mb-8 flex items-center gap-2 text-xs text-dim" aria-label="Breadcrumb" data-testid="blog-post-breadcrumb">
                 <Link to="/" className="transition-colors hover:text-crimson">Home</Link>
                 <ChevronRight size={13} />
-                <span>Blog</span>
+                <Link to="/blog" className="transition-colors hover:text-crimson">Blog</Link>
                 <ChevronRight size={13} />
                 <span className="text-white">{post.breadcrumb}</span>
               </nav>
@@ -217,7 +254,7 @@ export default function BlogPost({ post, notice = "" }) {
                 {post.tags.length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-4" aria-label="Tags" data-testid="blog-post-tags">
                     {post.tags.map((tag) => (
-                      <span key={tag} className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-dim">#{tag}</span>
+                      <Link key={tag} to={`/blog/tag/${tag}`} className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-dim transition-colors duration-300 hover:border-crimson hover:text-white">#{tag}</Link>
                     ))}
                   </div>
                 )}

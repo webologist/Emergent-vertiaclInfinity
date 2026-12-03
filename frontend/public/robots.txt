@@ -26,3 +26,4 @@ User-agent: Bytespider
 Allow: /
 
 Sitemap: https://verticalinfinity.in/sitemap.xml
+Sitemap: https://verticalinfinity.in/blog-sitemap.xml

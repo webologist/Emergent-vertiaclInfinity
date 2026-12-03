@@ -22,6 +22,7 @@ import PerformanceServices from "@/pages/PerformanceServices";
 import ManagedSupport from "@/pages/ManagedSupport";
 import LegalPage from "@/pages/LegalPage";
 import BlogRoute from "@/pages/BlogRoute";
+import BlogIndex from "@/pages/BlogIndex";
 import GoogleReviews from "@/components/sections/GoogleReviews";
 import ServiceFinder from "@/components/sections/ServiceFinder";
 import { PRIVACY_POLICY, TERMS_OF_SERVICE } from "@/data/legal";
@@ -127,6 +128,8 @@ export function AppInner() {
           <Route path="/managed-support" element={<ManagedSupport />} />
           <Route path="/privacy-policy" element={<LegalPage page={PRIVACY_POLICY} />} />
           <Route path="/terms-of-service" element={<LegalPage page={TERMS_OF_SERVICE} />} />
+          <Route path="/blog" element={<BlogIndex />} />
+          <Route path="/blog/tag/:tag" element={<BlogIndex />} />
           <Route path="/blog/:slug" element={<BlogRoute />} />
           <Route path="*" element={<Home />} />
         </Routes>

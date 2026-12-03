@@ -62,14 +62,21 @@ export function normalizePost(raw = {}) {
   };
   const slug = t(raw.slug);
   const cover = t(raw.cover_image);
+  // "seo" is computed by the API: the author's own value, or an automatic one when the field is empty.
+  const seo = raw.seo || {};
+  const tags = (list(raw.tags).length ? list(raw.tags) : list(seo.tags)).map((x) => x.replace(/^#/, ""));
+  const plainTitle = title;
 
   return {
     slug,
     path: `/blog/${slug}`,
     noindex: !!raw.noindex,
-    docTitle: t(raw.meta_title) || (title ? `${title} | Vertical Infinity` : "Article | Vertical Infinity"),
-    metaDescription: t(raw.meta_description) || t(raw.subtitle),
-    keywords: list(raw.tags).join(", "),
+    docTitle: t(raw.meta_title) || t(seo.meta_title) || (title ? `${title} | Vertical Infinity` : "Article | Vertical Infinity"),
+    metaDescription: t(raw.meta_description) || t(seo.meta_description) || t(raw.subtitle),
+    keywords: tags.join(", "),
+    plainTitle,
+    datePublished: t(raw.publish_at) || t(raw.created_at),
+    dateModified: t(raw.updated_at) || t(raw.publish_at) || t(raw.created_at),
     breadcrumb: title || "Article",
     titleParts,
     subtitle: t(raw.subtitle),
@@ -80,7 +87,7 @@ export function normalizePost(raw = {}) {
     content,
     has,
     sections: SECTION_LABELS.filter(([id]) => has[id]).map(([id, label]) => ({ id, label })),
-    tags: list(raw.tags).map((x) => x.replace(/^#/, "")),
+    tags,
     disclosure: t(raw.disclosure),
     cta: t(raw.cta_heading) || t(raw.cta_sub) ? { heading: t(raw.cta_heading), sub: t(raw.cta_sub) } : null,
   };

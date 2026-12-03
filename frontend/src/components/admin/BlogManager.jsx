@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Eye, Loader2, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-");
 const tzName = () => {
@@ -87,6 +87,7 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
   const [form, setForm] = useState(initial?.form || EMPTY);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const fileRef = useRef(null);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
@@ -109,6 +110,27 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
       toast.error(typeof d === "string" ? d : "Could not upload the image.");
     } finally {
       setUploading(false);
+    }
+  };
+
+  // Builds a search title, description and #tags from the post's own content. Only empty fields are filled
+  // unless "overwrite" is true. Nothing is saved until you press Save post.
+  const autoFill = async (overwrite) => {
+    setSuggesting(true);
+    try {
+      const res = await withRefresh(() => api.post("/api/admin/blog/suggest-seo", toPayload({ ...form, mode: "draft" })));
+      const s = res.data;
+      setForm((f) => ({
+        ...f,
+        meta_title: overwrite || !f.meta_title.trim() ? s.meta_title : f.meta_title,
+        meta_description: overwrite || !f.meta_description.trim() ? s.meta_description : f.meta_description,
+        tags: overwrite || !f.tags.trim() ? (s.tags || []).join(", ") : f.tags,
+      }));
+      toast.success(s.meta_title || s.meta_description || (s.tags || []).length ? "Filled from the content. Review, then save." : "Add a title or some text first.");
+    } catch (err) {
+      toast.error("Could not generate suggestions.");
+    } finally {
+      setSuggesting(false);
     }
   };
 
@@ -235,7 +257,7 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         <div className="md:col-span-2"><Field label="Client quote">{area("testimonial_quote", 3)}</Field></div>
         <div className="md:col-span-2"><Field label="Quote attribution" hint="For example: Head of Credit Operations, a mid-size lender">{input("testimonial_by")}</Field></div>
         <div className="md:col-span-2"><Field label="Disclosure note" hint="Small print at the end of the article">{area("disclosure", 2)}</Field></div>
-        <div className="md:col-span-2"><Field label="Topic tags" hint="Comma separated, for example: fintech, kafka, case-study">{input("tags")}</Field></div>
+        <div className="md:col-span-2"><Field label="Topic tags (#hashtags)" hint="Comma separated, for example: fintech, kafka, case-study. Leave empty and tags are generated from the content. Each tag gets its own page at /blog/tag/name.">{input("tags")}</Field></div>
       </Group>
 
       <Group title="Call to action" note="The red contact band at the bottom. Leave both empty to hide it.">
@@ -243,9 +265,18 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         <Field label="Text">{input("cta_sub")}</Field>
       </Group>
 
-      <Group title="Search results (SEO)" note="Optional. Defaults to the title and subtitle.">
-        <div className="md:col-span-2"><Field label="Browser and search title">{input("meta_title")}</Field></div>
-        <div className="md:col-span-2"><Field label="Search description">{area("meta_description", 2)}</Field></div>
+      <Group title="Search results (SEO)" note="Optional. If left empty, the title, description and tags are generated from the content automatically.">
+        <div className="md:col-span-2 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={() => autoFill(false)} disabled={suggesting} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold transition-colors hover:border-crimson disabled:opacity-60" data-testid="blog-autofill">
+            {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Auto-fill empty fields
+          </button>
+          <button type="button" onClick={() => autoFill(true)} disabled={suggesting} className="rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-dim transition-colors hover:border-crimson hover:text-white disabled:opacity-60" data-testid="blog-autofill-all">
+            Regenerate all
+          </button>
+          <span className="text-xs text-dim">Fills the search title, description and tags above. Edit freely, then save.</span>
+        </div>
+        <div className="md:col-span-2"><Field label="Browser and search title" hint="Around 60 characters or fewer.">{input("meta_title")}<span className="mt-1 block text-right text-[11px] text-dim">{form.meta_title.length}/60</span></Field></div>
+        <div className="md:col-span-2"><Field label="Search description" hint="Around 155 characters or fewer.">{area("meta_description", 2)}<span className="mt-1 block text-right text-[11px] text-dim">{form.meta_description.length}/155</span></Field></div>
       </Group>
 
       <div className="flex justify-end gap-3">

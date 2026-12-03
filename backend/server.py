@@ -1206,6 +1206,7 @@ def blog_state(doc: dict, now: Optional[datetime] = None) -> str:
 def blog_out(doc: dict) -> dict:
     out = {k: v for k, v in doc.items() if k not in ("_id", "updated_by")}
     out["state"] = blog_state(doc)
+    out["seo"] = blog_effective_seo(doc)
     return out
 
 
@@ -1238,6 +1239,7 @@ async def admin_get_blog(post_id: str, user: UserOut = Depends(require_admin)):
 async def admin_create_blog(payload: BlogPostIn, user: UserOut = Depends(require_admin)):
     post_id = str(uuid.uuid4())
     data = payload.model_dump()
+    data["tags"] = blog_clean_tags(data["tags"])
     data["slug"] = await unique_blog_slug(blog_slugify(data["slug"] or data["title"]) or f"post-{post_id[:8]}")
     now = now_iso()
     doc = {"id": post_id, **data, "created_at": now, "updated_at": now, "updated_by": user.email}
@@ -1251,6 +1253,7 @@ async def admin_update_blog(post_id: str, payload: BlogPostIn, user: UserOut = D
     if not existing:
         raise HTTPException(status_code=404, detail="Post not found")
     data = payload.model_dump()
+    data["tags"] = blog_clean_tags(data["tags"])
     data["slug"] = await unique_blog_slug(
         blog_slugify(data["slug"] or data["title"]) or existing["slug"], exclude_id=post_id)
     data["updated_at"] = now_iso()
@@ -1265,6 +1268,225 @@ async def admin_delete_blog(post_id: str, user: UserOut = Depends(require_admin)
     if not res.deleted_count:
         raise HTTPException(status_code=404, detail="Post not found")
     return {"ok": True}
+
+
+# ---- Blog SEO helpers: automatic meta title, meta description and #tags ----
+BLOG_ORIGIN = "https://verticalinfinity.in"
+BLOG_STOPWORDS = frozenset(
+    "a about above after again all also an and any are as at be because been before being between both but by can could did do "
+    "does doing down during each few for from further had has have having he her here hers him his how i if in into is it its just "
+    "like me more most my no nor not now of off on once only or other our out over own same she should so some such than that the "
+    "their them then there these they this those through to too under until up very was we were what when where which while who why "
+    "will with would you your every one two three four five six per via using used use made make takes took take many much".split()
+)
+BLOG_DESC_MAX = 155
+BLOG_TITLE_MAX = 60
+
+
+def _bl_clean(text) -> str:
+    """Collapse whitespace and drop [bracketed placeholder] text."""
+    text = re.sub(r"\[[^\]]*\]", " ", text or "")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _bl_trim(text: str, limit: int) -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:-– ")
+
+
+def blog_clean_tag(tag) -> str:
+    tag = re.sub(r"^#+", "", str(tag or "").strip().lower())
+    return re.sub(r"[^a-z0-9]+", "-", tag).strip("-")[:40].strip("-")
+
+
+def blog_clean_tags(tags) -> List[str]:
+    out: List[str] = []
+    for t in tags or []:
+        t = blog_clean_tag(t)
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def blog_auto_meta_title(d: dict) -> str:
+    title = _bl_clean(d.get("title"))
+    if not title:
+        return ""
+    suffix = " | Vertical Infinity"
+    return title + suffix if len(title) + len(suffix) <= BLOG_TITLE_MAX else _bl_trim(title, BLOG_TITLE_MAX)
+
+
+def blog_auto_meta_description(d: dict) -> str:
+    sentences: List[str] = []
+    sub = _bl_clean(d.get("subtitle"))
+    if sub:
+        sentences.append(sub if sub[-1] in ".!?" else sub + ".")
+    for key in ("issue", "solution", "results", "client_intro", "tradeoffs"):
+        for sent in re.split(r"(?<=[.!?])\s+", _bl_clean(d.get(key))):
+            if sent:
+                sentences.append(sent)
+        if len(sentences) >= 6:
+            break
+    desc = ""
+    for sent in sentences:
+        nxt = f"{desc} {sent}".strip()
+        if len(nxt) > BLOG_DESC_MAX:
+            break
+        desc = nxt
+    if not desc and sentences:
+        desc = _bl_trim(sentences[0], BLOG_DESC_MAX - 1).rstrip(".") + "…"
+    return desc
+
+
+def blog_auto_tags(d: dict, limit: int = 10) -> List[str]:
+    """Existing tags first, then labels, industry and the most frequent meaningful words."""
+    tags = blog_clean_tags(d.get("tags"))
+
+    def add(raw):
+        t = blog_clean_tag(raw)
+        if t and t not in tags and t not in BLOG_STOPWORDS and len(tags) < limit:
+            tags.append(t)
+
+    for label in d.get("labels") or []:
+        add(label)
+    industry = d.get("industry") or ""
+    add(re.sub(r"\(.*?\)", "", industry))
+    for inner in re.findall(r"\((.*?)\)", industry):
+        add(inner)
+    add(d.get("year"))
+
+    counts: dict = {}
+    order: dict = {}
+
+    def feed(text, weight):
+        words = [w for w in re.findall(r"[a-z][a-z0-9+#]{3,}", _bl_clean(text).lower())]
+        prev = None
+        for w in words:
+            if w in BLOG_STOPWORDS:
+                prev = None
+                continue
+            counts[w] = counts.get(w, 0) + weight
+            order.setdefault(w, len(order))
+            if prev and weight >= 2:  # bigrams only from the title and subtitle
+                bg = f"{prev}-{w}"
+                counts[bg] = counts.get(bg, 0) + weight
+                order.setdefault(bg, len(order))
+            prev = w
+
+    feed(d.get("title"), 3)
+    feed(d.get("subtitle"), 2)
+    for key in ("client_intro", "issue", "solution", "results", "tradeoffs"):
+        feed(d.get(key), 1)
+    for item in (d.get("issue_points") or []) + (d.get("lessons") or []):
+        feed(item, 1)
+    ranked = sorted((w for w, c in counts.items() if c >= (3 if "-" in w else 2)), key=lambda w: (-counts[w], order[w]))
+    for w in ranked:
+        add(w)
+    return tags
+
+
+def blog_effective_seo(d: dict) -> dict:
+    """What the public page actually uses: the author's value if set, otherwise an automatic one."""
+    own_tags = blog_clean_tags(d.get("tags"))
+    title = _bl_clean(d.get("meta_title"))
+    desc = _bl_clean(d.get("meta_description"))
+    return {
+        "meta_title": title or blog_auto_meta_title(d),
+        "meta_description": desc or blog_auto_meta_description(d),
+        "tags": own_tags or blog_auto_tags(d),
+        "auto": {"meta_title": not title, "meta_description": not desc, "tags": not own_tags},
+    }
+
+
+def _bl_dt(value: Optional[str]) -> datetime:
+    try:
+        dt = datetime.fromisoformat(value or "")
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return datetime.fromtimestamp(0, tz=timezone.utc)
+
+
+BLOG_CARD_COLS = {
+    "_id": 0, "slug": 1, "title": 1, "highlight": 1, "subtitle": 1, "labels": 1, "industry": 1, "year": 1,
+    "cover_image": 1, "cover_alt": 1, "tags": 1, "noindex": 1, "status": 1, "publish_at": 1, "created_at": 1,
+    "updated_at": 1, "meta_title": 1, "meta_description": 1, "client_intro": 1, "issue": 1, "solution": 1,
+    "results": 1, "tradeoffs": 1, "issue_points": 1, "lessons": 1,
+}
+
+
+async def _live_blog_cards() -> List[dict]:
+    rows = await db.blog_posts.find({"status": "published"}, BLOG_CARD_COLS).to_list(500)
+    now = datetime.now(timezone.utc)
+    cards = []
+    for r in rows:
+        if blog_state(r, now) != "live":
+            continue
+        seo = blog_effective_seo(r)
+        cards.append({
+            "slug": r["slug"], "title": r.get("title", ""), "highlight": r.get("highlight", ""),
+            "subtitle": r.get("subtitle", ""), "labels": r.get("labels", []), "industry": r.get("industry", ""),
+            "year": r.get("year", ""), "cover_image": r.get("cover_image", ""), "cover_alt": r.get("cover_alt", ""),
+            "tags": seo["tags"], "description": seo["meta_description"], "noindex": bool(r.get("noindex")),
+            "published_at": r.get("publish_at") or r.get("created_at"), "updated_at": r.get("updated_at"),
+        })
+    cards.sort(key=lambda c: _bl_dt(c["published_at"]), reverse=True)
+    return cards
+
+
+@api_router.post("/admin/blog/suggest-seo")
+async def admin_suggest_blog_seo(payload: BlogPostIn, user: UserOut = Depends(require_admin)):
+    """Automatic meta title, description and #tags for the post being edited (nothing is saved)."""
+    data = payload.model_dump()
+    return {
+        "meta_title": blog_auto_meta_title(data),
+        "meta_description": blog_auto_meta_description(data),
+        "tags": blog_auto_tags(data),
+    }
+
+
+@api_router.get("/blog")
+async def list_blog_posts(response: Response, tag: str = ""):
+    """Public index: live posts, newest first, plus tag counts. Drafts and scheduled posts never appear."""
+    response.headers["Cache-Control"] = "no-store"
+    cards = await _live_blog_cards()
+    counts: dict = {}
+    for c in cards:
+        for t in c["tags"]:
+            counts[t] = counts.get(t, 0) + 1
+    tags = [{"tag": t, "count": n} for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    wanted = blog_clean_tag(tag)
+    if wanted:
+        cards = [c for c in cards if wanted in c["tags"]]
+    return {"posts": cards, "tags": tags}
+
+
+async def blog_sitemap_xml():
+    """Sitemap of live, indexable posts, the /blog index and tag pages with at least two posts."""
+    cards = [c for c in await _live_blog_cards() if not c["noindex"]]
+    urls = []
+
+    def add(path, when=None, prio="0.6"):
+        lastmod = f"<lastmod>{_bl_dt(when).date().isoformat()}</lastmod>" if when else ""
+        urls.append(f"<url><loc>{html.escape(BLOG_ORIGIN + path)}</loc>{lastmod}<priority>{prio}</priority></url>")
+
+    if cards:
+        add("/blog", max((c["updated_at"] or c["published_at"] for c in cards), key=_bl_dt), "0.7")
+    counts: dict = {}
+    for c in cards:
+        add(f"/blog/{c['slug']}", c["updated_at"] or c["published_at"], "0.8")
+        for t in c["tags"]:
+            counts[t] = counts.get(t, 0) + 1
+    for t, n in sorted(counts.items()):
+        if n >= 2:
+            add(f"/blog/tag/{t}", None, "0.4")
+    body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n"
+    return Response(content=body, media_type="application/xml", headers={"Cache-Control": "public, s-maxage=300"})
+
+
+app.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], include_in_schema=False)
+api_router.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], include_in_schema=False)
 
 
 @api_router.get("/blog/{slug}")

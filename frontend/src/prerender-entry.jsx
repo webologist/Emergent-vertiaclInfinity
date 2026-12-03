@@ -18,7 +18,7 @@ const SERVICES = [
   experienceDesign, digitalCommerce, performanceServices, managedSupport,
 ];
 
-export const ROUTES = ["/", ...SERVICES.map((c) => c.path), ...LEGAL_PAGES.map((p) => p.path), ...STATIC_POSTS.map((p) => p.path)];
+export const ROUTES = ["/", ...SERVICES.map((c) => c.path), ...LEGAL_PAGES.map((p) => p.path), "/blog", ...STATIC_POSTS.map((p) => p.path)];
 
 export function render(path) {
   const html = renderToStaticMarkup(
