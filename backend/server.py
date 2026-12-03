@@ -1417,19 +1417,15 @@ def blog_auto_tags(d: dict, limit: int = 10) -> List[str]:
     order: dict = {}
 
     def feed(text, weight):
-        words = [w for w in re.findall(r"[a-z][a-z0-9+#]{3,}", _bl_clean(text).lower())]
-        prev = None
-        for w in words:
+        lowered = _bl_clean(text).lower()
+        for compound in re.findall(r"\b[a-z]{3,}-[a-z]{3,}\b", lowered):  # hyphenated terms such as event-driven
+            counts[compound] = counts.get(compound, 0) + weight
+            order.setdefault(compound, len(order))
+        for w in re.findall(r"[a-z][a-z0-9+#]{3,}", lowered):
             if w in BLOG_STOPWORDS:
-                prev = None
                 continue
             counts[w] = counts.get(w, 0) + weight
             order.setdefault(w, len(order))
-            if prev and weight >= 2:  # bigrams only from the title and subtitle
-                bg = f"{prev}-{w}"
-                counts[bg] = counts.get(bg, 0) + weight
-                order.setdefault(bg, len(order))
-            prev = w
 
     feed(d.get("title"), 3)
     feed(d.get("subtitle"), 2)
@@ -1437,7 +1433,7 @@ def blog_auto_tags(d: dict, limit: int = 10) -> List[str]:
         feed(d.get(key), 1)
     for item in (d.get("issue_points") or []) + (d.get("lessons") or []):
         feed(item, 1)
-    ranked = sorted((w for w, c in counts.items() if c >= (3 if "-" in w else 2)), key=lambda w: (-counts[w], order[w]))
+    ranked = sorted((w for w, c in counts.items() if c >= 2), key=lambda w: (-counts[w], order[w]))
     # Skip a single word when a chosen phrase already contains it (event-driven makes event and driven redundant).
     phrase_parts = {part for w in ranked if "-" in w for part in w.split("-")}
     for w in ranked:
