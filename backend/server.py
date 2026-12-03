@@ -1341,7 +1341,8 @@ def _bl_clean(text) -> str:
     """Collapse whitespace and drop [bracketed placeholder] text."""
     text = html.unescape(re.sub(r"<[^>]+>", " ", text or ""))  # rich-text fields hold HTML
     text = re.sub(r"\[[^\]]*\]", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+([.,;:!?])", r"\1", text)  # no gap left before punctuation where a tag was removed
 
 
 def _bl_trim(text: str, limit: int) -> str:
@@ -1437,7 +1438,11 @@ def blog_auto_tags(d: dict, limit: int = 10) -> List[str]:
     for item in (d.get("issue_points") or []) + (d.get("lessons") or []):
         feed(item, 1)
     ranked = sorted((w for w, c in counts.items() if c >= (3 if "-" in w else 2)), key=lambda w: (-counts[w], order[w]))
+    # Skip a single word when a chosen phrase already contains it (event-driven makes event and driven redundant).
+    phrase_parts = {part for w in ranked if "-" in w for part in w.split("-")}
     for w in ranked:
+        if "-" not in w and w in phrase_parts:
+            continue
         add(w)
     return tags
 

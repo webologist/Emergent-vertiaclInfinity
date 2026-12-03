@@ -246,7 +246,7 @@ body {
 }
 .blog-rich h2, .blog-rich-editor .ql-editor h2 { font-size: 1.5rem; font-weight: 700; margin: 2.25rem 0 0.9rem; }
 .blog-rich h3, .blog-rich-editor .ql-editor h3 { font-size: 1.25rem; font-weight: 600; margin: 1.75rem 0 0.7rem; }
-.blog-rich h4 { font-size: 1.05rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
+.blog-rich h4, .blog-rich-editor .ql-editor h4 { font-size: 1.05rem; font-weight: 600; margin: 1.5rem 0 0.6rem; }
 .blog-rich ul, .blog-rich ol { margin: 0 0 1.25rem; padding-left: 1.5rem; }
 .blog-rich ul { list-style: disc; }
 .blog-rich ol { list-style: decimal; }
