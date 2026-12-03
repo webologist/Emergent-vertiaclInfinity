@@ -144,18 +144,25 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
     }
   };
 
-  const save = async (e) => {
+  // Pressing Save asks whether to publish or keep as a draft; the answer is applied to this save.
+  const [ask, setAsk] = useState(false);
+  const save = (e) => {
     e.preventDefault();
     if (form.mode === "schedule" && !form.schedule) {
       toast.error("Pick the date and time to publish.");
       return;
     }
+    setAsk(true);
+  };
+  const saveAs = async (mode) => {
+    setAsk(false);
     setSaving(true);
     try {
-      const payload = toPayload(form);
+      const payload = toPayload({ ...form, mode });
       const res = await withRefresh(() =>
         initial?.id ? api.put(`/api/admin/blog/${initial.id}`, payload) : api.post("/api/admin/blog", payload),
       );
+      setForm((f) => ({ ...f, mode }));
       const state = res.data.state;
       const base = state === "live" ? "Saved. The post is live." : state === "scheduled" ? `Saved. Goes live ${fmt(res.data.publish_at)}.` : "Saved as draft.";
       const generated = !form.tags.trim() && (res.data.tags || []).length > 0;
@@ -186,6 +193,24 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         </div>
       </div>
 
+      {ask && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" data-testid="blog-save-dialog" onClick={() => setAsk(false)}>
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-elevated p-7" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display text-2xl font-extrabold tracking-tight">Publish or save as draft?</h3>
+            <p className="mt-2 text-sm text-dim">
+              {form.mode === "schedule" ? `You chose to schedule this post for ${fmt(new Date(form.schedule).toISOString())}.` : "Published posts are visible to everyone. A draft stays hidden until you publish it."}
+            </p>
+            <div className="mt-6 flex flex-col gap-3">
+              {form.mode === "schedule" && (
+                <button type="button" onClick={() => saveAs("schedule")} className="rounded-full bg-crimson px-5 py-2.5 text-sm font-semibold text-cwhite transition-colors hover:bg-white hover:text-ink" data-testid="blog-save-schedule">Schedule for {fmt(new Date(form.schedule).toISOString())}</button>
+              )}
+              <button type="button" onClick={() => saveAs("now")} className={`rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${form.mode === "schedule" ? "border border-white/15 hover:border-crimson" : "bg-crimson text-cwhite hover:bg-white hover:text-ink"}`} data-testid="blog-save-publish">Publish now</button>
+              <button type="button" onClick={() => saveAs("draft")} className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold transition-colors hover:border-crimson" data-testid="blog-save-draft">Save as draft</button>
+              <button type="button" onClick={() => setAsk(false)} className="px-5 py-2 text-sm text-dim transition-colors hover:text-white">Keep editing</button>
+            </div>
+          </div>
+        </div>
+      )}
       <p className="text-xs text-dim">Every field is optional. Anything you leave empty is not shown on the page, and its link in the index is hidden too.</p>
 
       <Group title="Publishing">
@@ -268,7 +293,7 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
       <Group title="Quote and notes">
         <div className="md:col-span-2"><Field label="Client quote">{area("testimonial_quote", 3)}</Field></div>
         <div className="md:col-span-2"><Field label="Quote attribution" hint="For example: Head of Credit Operations, a mid-size lender">{input("testimonial_by")}</Field></div>
-        <div className="md:col-span-2"><Field label="Disclosure note" hint="Small print at the end of the article">{area("disclosure", 2)}</Field></div>
+        <div className="md:col-span-2"><Field label="Footnote" hint="Small print at the end of the article. Leave empty to use the default footnote set on the Blogs page.">{area("disclosure", 2)}</Field></div>
         <div className="md:col-span-2"><Field label="Topic tags (#hashtags)" hint="Leave empty and tags are generated from the content when you save. You can edit them any time. Each tag gets its own page at /blog/tag/name.">{input("tags")}</Field></div>
       </Group>
 
@@ -298,6 +323,42 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         </button>
       </div>
     </form>
+  );
+}
+
+function DefaultFootnote({ api, withRefresh }) {
+  const [text, setText] = useState(null);
+  const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    withRefresh(() => api.get("/api/admin/blog-settings"))
+      .then(({ data }) => { setText(data.footnote); setSaved(data.footnote); })
+      .catch(() => setText(""));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const { data } = await withRefresh(() => api.put("/api/admin/blog-settings", { footnote: text }));
+      setText(data.footnote); setSaved(data.footnote);
+      toast.success(data.footnote ? "Default footnote saved." : "Default footnote cleared.");
+    } catch {
+      toast.error("Could not save the default footnote.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-10 rounded-2xl border border-white/10 bg-elevated p-6" data-testid="blog-default-footnote">
+      <h2 className="font-display text-lg font-bold tracking-tight">Default footnote</h2>
+      <p className="mt-1 text-xs text-dim">Shown at the end of every post that has no footnote of its own. Leave empty and save to show none.</p>
+      <textarea value={text ?? ""} onChange={(e) => setText(e.target.value)} disabled={text === null} rows={2} maxLength={1000} className={`${inputCls} mt-3`} data-testid="blog-default-footnote-input" />
+      <div className="mt-3 flex justify-end">
+        <button type="button" onClick={save} disabled={busy || text === null || text === saved} className="inline-flex items-center gap-2 rounded-full bg-crimson px-5 py-2 text-xs font-semibold text-cwhite transition-colors hover:bg-white hover:text-ink disabled:opacity-50" data-testid="blog-default-footnote-save">
+          {busy && <Loader2 size={12} className="animate-spin" />} Save footnote
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -374,6 +435,8 @@ export function BlogManager({ api, withRefresh }) {
           <Stat label="Hidden from search" value={dash(list.filter((p) => p.noindex).length)} sub="Marked noindex" testId="blog-stat-noindex" />
         </StatGrid>
       </div>
+
+      {!editing && <DefaultFootnote api={api} withRefresh={withRefresh} />}
 
       <div className="mt-16 flex flex-wrap items-end justify-between gap-3">
         <div>

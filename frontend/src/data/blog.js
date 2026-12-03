@@ -99,7 +99,7 @@ export function normalizePost(raw = {}) {
     has,
     sections: SECTION_LABELS.filter(([id]) => has[id]).map(([id, label]) => ({ id, label })),
     tags,
-    disclosure: t(raw.disclosure),
+    disclosure: t(raw.disclosure) || t(raw.default_footnote),
     cta: t(raw.cta_heading) || t(raw.cta_sub) ? { heading: t(raw.cta_heading), sub: t(raw.cta_sub) } : null,
   };
 }

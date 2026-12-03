@@ -1583,6 +1583,35 @@ app.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], includ
 api_router.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], include_in_schema=False)
 
 
+# Footnote shown at the end of every post that has no footnote of its own. Editable in Admin > Blogs.
+BLOG_DEFAULT_FOOTNOTE = "Want to discuss something similar for your business? Talk to Vertical Infinity."
+
+
+async def blog_default_footnote() -> str:
+    row = await db.blog_settings.find_one({"id": "default"}, {"_id": 0})
+    if row and isinstance(row.get("footnote"), str):
+        return row["footnote"]
+    return BLOG_DEFAULT_FOOTNOTE
+
+
+class BlogSettingsIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    footnote: str = Field(default="", max_length=1000)
+
+
+@api_router.get("/admin/blog-settings")
+async def admin_get_blog_settings(user: UserOut = Depends(require_admin)):
+    return {"footnote": await blog_default_footnote(), "built_in": BLOG_DEFAULT_FOOTNOTE}
+
+
+@api_router.put("/admin/blog-settings")
+async def admin_put_blog_settings(payload: BlogSettingsIn, user: UserOut = Depends(require_admin)):
+    footnote = re.sub(r"<[^>]*>", "", payload.footnote).strip()
+    await db.blog_settings.update_one(
+        {"id": "default"}, {"$set": {"id": "default", "footnote": footnote, "updated_at": now_iso(), "updated_by": user.email}}, upsert=True)
+    return {"footnote": footnote, "built_in": BLOG_DEFAULT_FOOTNOTE}
+
+
 @api_router.get("/blog/{slug}")
 async def get_blog_post(slug: str, request: Request, response: Response, preview: bool = False):
     # Public: only live posts. Drafts and scheduled posts are visible only to the admin with ?preview.
@@ -1592,7 +1621,9 @@ async def get_blog_post(slug: str, request: Request, response: Response, preview
         raise HTTPException(status_code=404, detail="Post not found")
     if blog_state(doc) != "live" and not (preview and await _is_admin_request(request)):
         raise HTTPException(status_code=404, detail="Post not found")
-    return blog_out(doc)
+    out = blog_out(doc)
+    out["default_footnote"] = await blog_default_footnote()
+    return out
 
 
 app.include_router(api_router)
