@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PenLine, RotateCcw, Save, Loader2, Search, Upload, Eye, EyeOff } from "lucide-react";
 import { useCms } from "@/cms/CmsContext";
 import { CONTENT_GROUPS, fieldsForGroup, PREVIEW_PATH } from "@/cms/registry";
+import { Stat, StatGrid } from "@/components/admin/Stat";
 
 const API = process.env.REACT_APP_BACKEND_URL || "";
 
@@ -124,6 +125,31 @@ function Field({ field, api, withRefresh, onDraft }) {
           />
         )}
       </div>
+    </div>
+  );
+}
+
+// Dashboard shown at the top of the Content page.
+export function ContentDashboard() {
+  const { saved } = useCms();
+  const stats = useMemo(() => {
+    const byKey = new Map();
+    CONTENT_GROUPS.forEach((g) => fieldsForGroup(g).forEach((f) => byKey.set(f.key, f)));
+    return { total: byKey.size, byKey };
+  }, []);
+  const editedKeys = Object.keys(saved).filter((k) => stats.byKey.has(k));
+  const images = editedKeys.filter((k) => stats.byKey.get(k).image).length;
+  return (
+    <div data-testid="content-dashboard">
+      <span className="overline">Content</span>
+      <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Dashboard</h1>
+      <StatGrid className="mt-8">
+        <Stat label="Sections" value={CONTENT_GROUPS.length} sub="Pages and areas" testId="cms-stat-sections" />
+        <Stat label="Editable fields" value={stats.total} sub="Text and images" testId="cms-stat-fields" />
+        <Stat label="Edited" value={editedKeys.length} sub="Differ from the original" accent testId="cms-stat-edited" />
+        <Stat label="Original" value={stats.total - editedKeys.length} sub="Untouched" testId="cms-stat-original" />
+        <Stat label="Images replaced" value={images} sub="Uploaded or changed" testId="cms-stat-images" />
+      </StatGrid>
     </div>
   );
 }

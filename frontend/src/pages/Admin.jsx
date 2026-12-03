@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
-import { ArrowLeft, Inbox, LogOut, RefreshCcw, Trash2, Mail, Building2, Loader2, LayoutGrid, Rows3, Megaphone, PenLine } from "lucide-react";
+import { ArrowLeft, Inbox, LogOut, RefreshCcw, Trash2, Mail, Building2, Loader2, LayoutGrid, Rows3, Megaphone, PenLine, Type } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { FinderInsights } from "@/components/admin/FinderInsights";
 import { TeamAccess } from "@/components/admin/TeamAccess";
@@ -11,6 +11,7 @@ import { BlogManager } from "@/components/admin/BlogManager";
 import { Stat, StatGrid } from "@/components/admin/Stat";
 // Lazy: the editor pulls in Quill, which touches `document` at import time (breaks build-time prerender).
 const ContentEditor = lazy(() => import("@/components/admin/ContentEditor").then((m) => ({ default: m.ContentEditor })));
+const ContentDashboard = lazy(() => import("@/components/admin/ContentEditor").then((m) => ({ default: m.ContentDashboard })));
 
 const api = axios.create({ baseURL: process.env.REACT_APP_BACKEND_URL || "", withCredentials: true });
 
@@ -214,7 +215,7 @@ export default function Admin() {
   };
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const section = pathname.startsWith("/admin/blogs") ? "blogs" : "marketing";
+  const section = pathname.startsWith("/admin/blogs") ? "blogs" : pathname.startsWith("/admin/content") ? "content" : "marketing";
   const [callbacks, setCallbacks] = useState(null);
 
   const loadLeads = useCallback(async () => {
@@ -264,7 +265,7 @@ export default function Admin() {
   }, [user]);
 
   useEffect(() => {
-    document.title = `${section === "blogs" ? "Blogs" : "Marketing"} | Admin | Vertical Infinity`;
+    document.title = `${{ blogs: "Blogs", content: "Content", marketing: "Marketing" }[section]} | Admin | Vertical Infinity`;
   }, [section]);
 
   const logout = async () => {
@@ -339,7 +340,7 @@ export default function Admin() {
           </div>
         </div>
         <nav className="container-x flex gap-1 border-t border-white/5" aria-label="Admin sections" data-testid="admin-sections">
-          {[["marketing", "/admin", "Marketing", Megaphone], ["blogs", "/admin/blogs", "Blogs", PenLine]].map(([key, to, label, Icon]) => (
+          {[["marketing", "/admin", "Marketing", Megaphone], ["blogs", "/admin/blogs", "Blogs", PenLine], ["content", "/admin/content", "Content", Type]].map(([key, to, label, Icon]) => (
             <Link
               key={key}
               to={to}
@@ -358,6 +359,11 @@ export default function Admin() {
       <main className="container-x pt-12">
         {section === "blogs" ? (
           <BlogManager api={api} withRefresh={withRefresh} />
+        ) : section === "content" ? (
+          <Suspense fallback={<div className="flex items-center gap-2 text-sm text-dim" data-testid="admin-content-loading"><Loader2 size={14} className="animate-spin" /> Loading editor…</div>}>
+            <ContentDashboard />
+            <ContentEditor api={api} withRefresh={withRefresh} />
+          </Suspense>
         ) : (
         <>
         <div data-testid="marketing-dashboard">
@@ -443,9 +449,6 @@ export default function Admin() {
 
         <CallbackRequests api={api} withRefresh={withRefresh} />
         <FinderInsights api={api} withRefresh={withRefresh} />
-        <Suspense fallback={<div className="mt-16 flex items-center gap-2 text-sm text-dim" data-testid="admin-content-loading"><Loader2 size={14} className="animate-spin" /> Loading editor…</div>}>
-          <ContentEditor api={api} withRefresh={withRefresh} />
-        </Suspense>
         <TeamAccess api={api} withRefresh={withRefresh} currentEmail={user.email} />
         </>
         )}
