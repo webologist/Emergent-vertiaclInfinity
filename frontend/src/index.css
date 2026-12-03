@@ -261,6 +261,36 @@ body {
 .blog-rich pre { background: rgb(var(--c-elevated)); border: 1px solid rgb(var(--c-fg) / 0.12); border-radius: 0.75rem; padding: 1rem 1.1rem; margin: 0 0 1.25rem; overflow-x: auto; font-size: 0.9em; }
 .blog-rich pre code { background: none; padding: 0; }
 .blog-rich hr { border: 0; border-top: 1px solid rgb(var(--c-fg) / 0.12); margin: 2rem 0; }
+/* Dropdown options preview the style they apply */
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="h2"]::before { font-weight: 700; font-size: 1.25rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="h3"]::before { font-weight: 600; font-size: 1.1rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="h4"]::before { font-weight: 600; font-size: 0.95rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="lead"]::before { font-size: 1.1rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="caption"]::before { font-size: 0.8rem; color: #6b7280; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="label"]::before { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="quote"]::before { font-style: italic; border-left: 2px solid #CE1F2E; padding-left: 0.5rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="12px"]::before { font-size: 12px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="14px"]::before { font-size: 14px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="16px"]::before { font-size: 16px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="18px"]::before { font-size: 18px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="20px"]::before { font-size: 20px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="24px"]::before { font-size: 24px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="32px"]::before { font-size: 24px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="40px"]::before { font-size: 24px; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="300"]::before { font-weight: 300; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="400"]::before { font-weight: 400; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="500"]::before { font-weight: 500; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="600"]::before { font-weight: 600; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="700"]::before { font-weight: 700; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="800"]::before { font-weight: 800; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item[data-value="uppercase"]::before { text-transform: uppercase; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item[data-value="lowercase"]::before { text-transform: lowercase; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item[data-value="capitalize"]::before { text-transform: capitalize; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.02em"]::before { letter-spacing: 0.02em; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.05em"]::before { letter-spacing: 0.05em; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.1em"]::before { letter-spacing: 0.1em; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.2em"]::before { letter-spacing: 0.2em; }
+.blog-rich-editor .ql-snow .ql-picker-options { max-height: 22rem; overflow-y: auto; }
 /* Style dropdown + extra CSS pickers */
 .blog-rich-editor .ql-snow .ql-picker.ql-preset { width: 9rem; }
 .blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item::before { content: "Style"; }
