@@ -766,7 +766,7 @@ async def serve_file(file_id: str):
 
 
 # Include the router in the main app
-# ---- "Call me" landing page (/consult.html) ----
+# ---- "Call me" landing page (/hello) ----
 class CallbackCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     call_phone: Optional[str] = Field(default=None, max_length=32)

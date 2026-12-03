@@ -6,7 +6,11 @@
       "maxDuration": 30
     }
   },
+  "redirects": [
+    { "source": "/consult.html", "destination": "/hello", "permanent": true }
+  ],
   "rewrites": [
+    { "source": "/hello", "destination": "/hello.html" },
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/((?!api/)(?!.*\\.[a-zA-Z0-9]+$).*)", "destination": "/index.html" }
   ],
