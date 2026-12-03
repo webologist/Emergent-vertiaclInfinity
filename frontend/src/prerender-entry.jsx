@@ -11,13 +11,14 @@ import { config as digitalCommerce } from "@/pages/DigitalCommerce";
 import { config as performanceServices } from "@/pages/PerformanceServices";
 import { config as managedSupport } from "@/pages/ManagedSupport";
 import { LEGAL_PAGES } from "@/data/legal";
+import { STATIC_POSTS } from "@/data/blog";
 
 const SERVICES = [
   productDevelopment, workflowAutomation, legacyModernization, aiAutomation,
   experienceDesign, digitalCommerce, performanceServices, managedSupport,
 ];
 
-export const ROUTES = ["/", ...SERVICES.map((c) => c.path), ...LEGAL_PAGES.map((p) => p.path)];
+export const ROUTES = ["/", ...SERVICES.map((c) => c.path), ...LEGAL_PAGES.map((p) => p.path), ...STATIC_POSTS.map((p) => p.path)];
 
 export function render(path) {
   const html = renderToStaticMarkup(

@@ -7,6 +7,7 @@ import { Logo } from "@/components/Logo";
 import { FinderInsights } from "@/components/admin/FinderInsights";
 import { TeamAccess } from "@/components/admin/TeamAccess";
 import { CallbackRequests } from "@/components/admin/CallbackRequests";
+import { BlogManager } from "@/components/admin/BlogManager";
 // Lazy: the editor pulls in Quill, which touches `document` at import time (breaks build-time prerender).
 const ContentEditor = lazy(() => import("@/components/admin/ContentEditor").then((m) => ({ default: m.ContentEditor })));
 
@@ -391,6 +392,7 @@ export default function Admin() {
 
         <CallbackRequests api={api} withRefresh={withRefresh} />
         <FinderInsights api={api} withRefresh={withRefresh} />
+        <BlogManager api={api} withRefresh={withRefresh} />
         <Suspense fallback={<div className="mt-16 flex items-center gap-2 text-sm text-dim" data-testid="admin-content-loading"><Loader2 size={14} className="animate-spin" /> Loading editor…</div>}>
           <ContentEditor api={api} withRefresh={withRefresh} />
         </Suspense>

@@ -187,6 +187,8 @@ async def ensure_startup():
     await db.contact_rate.create_index("created_at", expireAfterSeconds=CONTACT_RATE_WINDOW_SEC)
     await db.contact_rate.create_index("ip")
     await db.allowed_admins.create_index("email", unique=True)
+    await db.blog_posts.create_index("id", unique=True)
+    await db.blog_posts.create_index("slug", unique=True)
     _startup_done = True
 
 
@@ -1064,6 +1066,217 @@ async def create_callback(payload: CallbackCreate, request: Request):
     except Exception as e:
         logger.error(f"Callback team alert failed: {e}")
     return {"ok": True, "id": doc["id"]}
+
+
+# ---- Blog (admin-managed; every field optional; optional scheduled publishing) ----
+BLOG_LIST_FIELDS = {"labels", "issue_points", "lessons", "tags"}
+BLOG_LIST_ITEM_MAX = 1200
+
+
+def _blog_text(max_len: int):
+    return Field(default="", max_length=max_len)
+
+
+def _blog_list(max_items: int):
+    return Field(default_factory=list, max_length=max_items)
+
+
+class BlogPostIn(BaseModel):
+    """Every field is optional. Empty fields are simply not shown on the public page."""
+    model_config = ConfigDict(extra="ignore")
+
+    # Publishing
+    slug: str = _blog_text(120)
+    status: str = "draft"  # draft | published
+    publish_at: Optional[str] = None  # future ISO time = scheduled; empty = live as soon as published
+    noindex: bool = False
+    # Header
+    title: str = _blog_text(200)
+    highlight: str = _blog_text(200)  # part of the title shown in the accent colour
+    subtitle: str = _blog_text(400)
+    labels: List[str] = _blog_list(8)
+    industry: str = _blog_text(160)
+    industry_note: str = _blog_text(400)
+    year: str = _blog_text(20)
+    # Image
+    cover_image: str = _blog_text(1000)
+    cover_alt: str = _blog_text(300)
+    cover_caption: str = _blog_text(300)
+    # Body (paragraphs are separated by a blank line)
+    client_intro: str = _blog_text(5000)
+    issue: str = _blog_text(5000)
+    issue_points: List[str] = _blog_list(20)
+    issue_note: str = _blog_text(1000)
+    solution: str = _blog_text(10000)
+    results: str = _blog_text(10000)
+    tradeoffs: str = _blog_text(10000)
+    lessons: List[str] = _blog_list(20)
+    testimonial_quote: str = _blog_text(1500)
+    testimonial_by: str = _blog_text(300)
+    disclosure: str = _blog_text(1000)
+    tags: List[str] = _blog_list(20)
+    cta_heading: str = _blog_text(200)
+    cta_sub: str = _blog_text(600)
+    # SEO
+    meta_title: str = _blog_text(200)
+    meta_description: str = _blog_text(400)
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _normalise(cls, v, info):
+        name = info.field_name
+        if name in BLOG_LIST_FIELDS:
+            out = []
+            for item in (v if isinstance(v, list) else []):
+                t = str(item).strip()
+                if not t:
+                    continue
+                if len(t) > BLOG_LIST_ITEM_MAX:
+                    raise ValueError(f"each item must be under {BLOG_LIST_ITEM_MAX} characters")
+                out.append(t)
+            return out
+        if name == "noindex":
+            return bool(v)
+        if name == "publish_at":
+            return (v.strip() if isinstance(v, str) else v) or None
+        if v is None:
+            return ""
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("status")
+    @classmethod
+    def _status_ok(cls, v):
+        v = v or "draft"
+        if v not in ("draft", "published"):
+            raise ValueError("status must be draft or published")
+        return v
+
+    @field_validator("publish_at")
+    @classmethod
+    def _publish_at_ok(cls, v):
+        if not v:
+            return None
+        try:
+            dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("publish_at must be an ISO date-time")
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).isoformat()
+
+    @field_validator("cover_image")
+    @classmethod
+    def _cover_ok(cls, v):
+        if v and not (re.match(r"^https?://", v, re.I) or (v.startswith("/") and not v.startswith("//"))):
+            raise ValueError("image must be an http(s) URL or a site path starting with /")
+        return v
+
+
+def blog_slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:80].strip("-")
+
+
+async def unique_blog_slug(base: str, exclude_id: Optional[str] = None) -> str:
+    slug, n = base, 2
+    while True:
+        query = {"slug": slug}
+        if exclude_id:
+            query["id"] = {"$ne": exclude_id}
+        if not await db.blog_posts.find_one(query, {"_id": 1}):
+            return slug
+        slug = f"{base}-{n}"
+        n += 1
+
+
+def blog_state(doc: dict, now: Optional[datetime] = None) -> str:
+    """draft | scheduled | live. Scheduling is evaluated on every read, so no cron job is needed."""
+    if doc.get("status") != "published":
+        return "draft"
+    publish_at = doc.get("publish_at")
+    if publish_at:
+        try:
+            when = datetime.fromisoformat(publish_at)
+        except ValueError:
+            return "live"
+        if when > (now or datetime.now(timezone.utc)):
+            return "scheduled"
+    return "live"
+
+
+def blog_out(doc: dict) -> dict:
+    out = {k: v for k, v in doc.items() if k not in ("_id", "updated_by")}
+    out["state"] = blog_state(doc)
+    return out
+
+
+async def _is_admin_request(request: Request) -> bool:
+    try:
+        user = await get_current_user(request)
+    except HTTPException:
+        return False
+    return user.role == "admin" and user.email.lower() == ADMIN_GOOGLE_EMAIL
+
+
+@api_router.get("/admin/blog")
+async def admin_list_blog(user: UserOut = Depends(require_admin)):
+    cols = {"_id": 0, "id": 1, "slug": 1, "title": 1, "status": 1, "publish_at": 1, "updated_at": 1, "created_at": 1}
+    rows = await db.blog_posts.find({}, cols).sort("updated_at", -1).to_list(500)
+    for r in rows:
+        r["state"] = blog_state(r)
+    return rows
+
+
+@api_router.get("/admin/blog/{post_id}")
+async def admin_get_blog(post_id: str, user: UserOut = Depends(require_admin)):
+    doc = await db.blog_posts.find_one({"id": post_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Post not found")
+    return blog_out(doc)
+
+
+@api_router.post("/admin/blog", status_code=201)
+async def admin_create_blog(payload: BlogPostIn, user: UserOut = Depends(require_admin)):
+    post_id = str(uuid.uuid4())
+    data = payload.model_dump()
+    data["slug"] = await unique_blog_slug(blog_slugify(data["slug"] or data["title"]) or f"post-{post_id[:8]}")
+    now = now_iso()
+    doc = {"id": post_id, **data, "created_at": now, "updated_at": now, "updated_by": user.email}
+    await db.blog_posts.insert_one(dict(doc))
+    return blog_out(doc)
+
+
+@api_router.put("/admin/blog/{post_id}")
+async def admin_update_blog(post_id: str, payload: BlogPostIn, user: UserOut = Depends(require_admin)):
+    existing = await db.blog_posts.find_one({"id": post_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Post not found")
+    data = payload.model_dump()
+    data["slug"] = await unique_blog_slug(
+        blog_slugify(data["slug"] or data["title"]) or existing["slug"], exclude_id=post_id)
+    data["updated_at"] = now_iso()
+    data["updated_by"] = user.email
+    await db.blog_posts.update_one({"id": post_id}, {"$set": data})
+    return blog_out({**existing, **data})
+
+
+@api_router.delete("/admin/blog/{post_id}")
+async def admin_delete_blog(post_id: str, user: UserOut = Depends(require_admin)):
+    res = await db.blog_posts.delete_one({"id": post_id})
+    if not res.deleted_count:
+        raise HTTPException(status_code=404, detail="Post not found")
+    return {"ok": True}
+
+
+@api_router.get("/blog/{slug}")
+async def get_blog_post(slug: str, request: Request, response: Response, preview: bool = False):
+    # Public: only live posts. Drafts and scheduled posts are visible only to the admin with ?preview.
+    response.headers["Cache-Control"] = "no-store"
+    doc = await db.blog_posts.find_one({"slug": slug}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Post not found")
+    if blog_state(doc) != "live" and not (preview and await _is_admin_request(request)):
+        raise HTTPException(status_code=404, detail="Post not found")
+    return blog_out(doc)
 
 
 app.include_router(api_router)

@@ -14,6 +14,7 @@ const HEAD_KEYS = [
   [/<title>[\s\S]*?<\/title>/g, () => true],
   [/<meta\s+name="description"[^>]*>/g, () => true],
   [/<meta\s+name="keywords"[^>]*>/g, () => true],
+  [/<meta\s+name="robots"[^>]*>/g, () => true],
   [/<link\s+rel="canonical"[^>]*>/g, () => true],
   [/<meta\s+property="og:(title|description|url|type|image)"[^>]*>/g, () => true],
   [/<meta\s+name="twitter:(title|description|card)"[^>]*>/g, () => true],
