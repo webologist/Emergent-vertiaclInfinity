@@ -1583,6 +1583,285 @@ app.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], includ
 api_router.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], include_in_schema=False)
 
 
+# ---- Blog pages rendered on the server.
+# The site is a JavaScript app, but search engines, AI crawlers and link-preview bots read the HTML they are given.
+# /blog, /blog/tag/<tag> and /blog/<slug> are answered here: the normal page shell with the right <head> (title,
+# description, canonical, social tags, structured data) and a plain-HTML copy of the content. The app then takes over.
+import json as _json
+import time as _time
+
+_BLOG_SHELL = {"html": "", "at": 0.0}
+BLOG_INDEX_TITLE = "Blog: case studies and insights | Vertical Infinity"
+BLOG_INDEX_DESC = ("Case studies and practical notes from Vertical Infinity on product development, workflow automation, "
+                   "legacy modernization and AI automation.")
+BLOG_ROBOTS_OK = "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+_BLOG_HEAD_STRIP = [
+    r"<title>[\s\S]*?</title>",
+    r'<meta\s+name="(?:description|keywords|robots)"[^>]*>',
+    r'<link\s+rel="canonical"[^>]*>',
+    r'<meta\s+property="og:(?:title|description|url|type|image|image:alt)"[^>]*>',
+    r'<meta\s+name="twitter:(?:title|description|image|card)"[^>]*>',
+]
+_BLOG_HTML_RE = re.compile(r"</?(?:p|br|ul|ol|li|h[1-6]|strong|b|em|i|u|s|a|blockquote|code|pre|hr|span|sub|sup)\b", re.I)
+
+
+async def _blog_shell() -> str:
+    """The built index.html of the site (fetched once, kept for a few minutes)."""
+    if _BLOG_SHELL["html"] and _time.time() - _BLOG_SHELL["at"] < 300:
+        return _BLOG_SHELL["html"]
+    try:
+        async with httpx.AsyncClient(timeout=6, follow_redirects=True) as c:
+            r = await c.get(f"{BLOG_ORIGIN}/index.html", headers={"User-Agent": "vi-blog-ssr"})
+        if r.status_code == 200 and '<div id="root"' in r.text:
+            _BLOG_SHELL.update(html=r.text, at=_time.time())
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger(__name__).warning("blog shell fetch failed: %s", e)
+    return _BLOG_SHELL["html"]
+
+
+def _blog_abs(u: str) -> str:
+    u = (u or "").strip()
+    if not u:
+        return f"{BLOG_ORIGIN}/vi-8-hero.png"
+    return u if re.match(r"^https?://", u, re.I) else f"{BLOG_ORIGIN}{u if u.startswith('/') else '/' + u}"
+
+
+def _blog_meta(title, description, path, robots=None, og_type="website", image=None, keywords="", published=None,
+               modified=None, ld=None) -> str:
+    q = lambda v: html.escape(str(v), quote=True)  # noqa: E731
+    url = f"{BLOG_ORIGIN}{path}"
+    t = [f"<title>{html.escape(title)}</title>"]
+    t.append(f'<meta name="description" content="{q(description)}" data-ssr="1"/>')
+    if keywords:
+        t.append(f'<meta name="keywords" content="{q(keywords)}" data-ssr="1"/>')
+    t.append(f'<link rel="canonical" href="{q(url)}" data-ssr="1"/>')
+    t.append(f'<meta name="robots" content="{q(robots or BLOG_ROBOTS_OK)}" data-ssr="1"/>')
+    img = _blog_abs(image)
+    for prop, val in (("og:type", og_type), ("og:title", title), ("og:description", description), ("og:url", url), ("og:image", img)):
+        t.append(f'<meta property="{prop}" content="{q(val)}" data-ssr="1"/>')
+    if published:
+        t.append(f'<meta property="article:published_time" content="{q(published)}" data-ssr="1"/>')
+    if modified:
+        t.append(f'<meta property="article:modified_time" content="{q(modified)}" data-ssr="1"/>')
+    for name, val in (("twitter:card", "summary_large_image"), ("twitter:title", title), ("twitter:description", description), ("twitter:image", img)):
+        t.append(f'<meta name="{name}" content="{q(val)}" data-ssr="1"/>')
+    for obj in ld or []:
+        t.append('<script type="application/ld+json" data-ssr="1">' + _json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c") + "</script>")
+    return "\n".join(t)
+
+
+def _blog_compose(shell: str, head_tags: str, body: str) -> str:
+    """Put our <head> tags and content into the site shell (replacing the homepage's own)."""
+    head_end = shell.find("</head>")
+    head, rest = shell[:head_end], shell[head_end:]
+    for pat in _BLOG_HEAD_STRIP:
+        head = re.sub(pat, "", head)
+    m = re.search(r'<div id="root"[^>]*>', rest)
+    if not m:
+        return head + head_tags + rest
+    depth, end = 1, m.end()
+    for tag in re.finditer(r"<(/?)div\b[^>]*>", rest[m.end():]):
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            end = m.end() + tag.end()
+            break
+    return f'{head}{head_tags}\n{rest[:m.start()]}<div id="root" data-snapshot="1">{body}</div>{rest[end:]}'
+
+
+def _blog_rich_out(v) -> str:
+    v = (v or "").strip()
+    if not v:
+        return ""
+    if _BLOG_HTML_RE.search(v):
+        return blog_clean_html(v)
+    return "".join("<p>" + html.escape(p.strip()).replace("\n", "<br>") + "</p>" for p in re.split(r"\n\s*\n", v) if p.strip())
+
+
+_SNAP_STYLE = "max-width:48rem;margin:0 auto;padding:6rem 1.5rem;font-family:system-ui,sans-serif;line-height:1.7"
+
+
+def _blog_post_body(doc: dict, tags: List[str], footnote: str) -> str:
+    e = html.escape
+    out = [f'<main><article style="{_SNAP_STYLE}">']
+    out.append('<nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/blog">Blog</a></nav>')
+    out.append(f"<h1>{e((doc.get('title') or 'Article').strip())}</h1>")
+    if (doc.get("subtitle") or "").strip():
+        out.append(f"<p>{e(doc['subtitle'].strip())}</p>")
+    if doc.get("labels"):
+        out.append("<p>" + " · ".join(e(x) for x in doc["labels"]) + "</p>")
+    facts = []
+    if doc.get("industry") or doc.get("industry_note"):
+        facts.append(f"<li><strong>Industry:</strong> {e(doc.get('industry') or '')} {e(doc.get('industry_note') or '')}</li>")
+    if doc.get("year"):
+        facts.append(f"<li><strong>Year:</strong> {e(doc['year'])}</li>")
+    if facts:
+        out.append("<ul>" + "".join(facts) + "</ul>")
+    if (doc.get("cover_image") or "").strip():
+        out.append(f'<img src="{e(_blog_abs(doc["cover_image"]), quote=True)}" alt="{e(doc.get("cover_alt") or "", quote=True)}" width="600" style="max-width:100%;height:auto"/>')
+
+    def section(title, inner):
+        if re.sub(r"<[^>]*>|&nbsp;|\s", "", inner):
+            out.append(f"<section><h2>{title}</h2>{inner}</section>")
+
+    section("About the client", _blog_rich_out(doc.get("client_intro")))
+    issue = _blog_rich_out(doc.get("issue"))
+    if doc.get("issue_points"):
+        issue += "<ul>" + "".join(f"<li>{e(p)}</li>" for p in doc["issue_points"]) + "</ul>"
+    if (doc.get("issue_note") or "").strip():
+        issue += f"<p>{e(doc['issue_note'].strip())}</p>"
+    section("The issue", issue)
+    section("How we solved it", _blog_rich_out(doc.get("solution")))
+    section("Results", _blog_rich_out(doc.get("results")))
+    section("Challenges and trade-offs", _blog_rich_out(doc.get("tradeoffs")))
+    lessons = []
+    for item in doc.get("lessons") or []:
+        head_, sep, body_ = item.partition(" | ")
+        lessons.append(f"<li><strong>{e(head_.strip())}</strong> {e(body_.strip())}</li>" if sep else f"<li>{e(item)}</li>")
+    section("Lessons learnt", "<ul>" + "".join(lessons) + "</ul>" if lessons else "")
+    if (doc.get("testimonial_quote") or "").strip():
+        by = f"<footer>{e(doc['testimonial_by'].strip())}</footer>" if (doc.get("testimonial_by") or "").strip() else ""
+        section("Client voice", f"<blockquote><p>{e(doc['testimonial_quote'].strip())}</p>{by}</blockquote>")
+    if tags:
+        out.append("<p>" + " ".join(f'<a href="/blog/tag/{e(t)}">#{e(t)}</a>' for t in tags) + "</p>")
+    if footnote:
+        out.append(f"<p><small>{e(footnote)}</small></p>")
+    if (doc.get("cta_heading") or doc.get("cta_sub") or "").strip():
+        out.append(f"<section><h2>{e((doc.get('cta_heading') or '').strip())}</h2><p>{e((doc.get('cta_sub') or '').strip())}</p>"
+                   f'<p><a href="/#contact">Get in touch</a></p></section>')
+    out.append("</article></main>")
+    return "".join(out)
+
+
+def _blog_html_response(page: str, status: int = 200, cache: str = "public, s-maxage=300, stale-while-revalidate=600", extra=None):
+    return Response(content=page, status_code=status, media_type="text/html; charset=utf-8",
+                    headers={"Cache-Control": cache, **(extra or {})})
+
+
+async def _blog_unavailable():
+    return Response("Temporarily unavailable", status_code=503, headers={"Retry-After": "30"})
+
+
+async def blog_page_post(slug: str, request: Request):
+    shell = await _blog_shell()
+    if not shell:
+        return await _blog_unavailable()
+    slug = (slug or "").strip().lower()
+    if request.query_params.get("preview"):
+        head = _blog_meta("Preview | Vertical Infinity", "Preview", f"/blog/{slug}", robots="noindex, nofollow")
+        return _blog_html_response(_blog_compose(shell, head, ""), cache="no-store", extra={"X-Robots-Tag": "noindex"})
+    doc = await db.blog_posts.find_one({"slug": slug}, {"_id": 0})
+    if not doc or blog_state(doc) != "live":
+        head = _blog_meta("Post not found | Vertical Infinity", "This article does not exist or is not published yet.",
+                          f"/blog/{slug}", robots="noindex, nofollow")
+        return _blog_html_response(_blog_compose(shell, head, ""), status=404, cache="public, s-maxage=60",
+                                   extra={"X-Robots-Tag": "noindex"})
+    seo = blog_effective_seo(doc)
+    footnote = (doc.get("disclosure") or "").strip() or (await blog_default_footnote()).strip()
+    title = (doc.get("title") or "").strip()
+    url = f"{BLOG_ORIGIN}/blog/{slug}"
+    published = doc.get("publish_at") or doc.get("created_at")
+    modified = doc.get("updated_at") or published
+    hidden = bool(doc.get("noindex"))
+    ld = [] if hidden else [
+        {
+            "@context": "https://schema.org", "@type": "BlogPosting", "headline": (title or seo["meta_title"])[:110],
+            "description": seo["meta_description"], "image": [_blog_abs(doc.get("cover_image"))],
+            "datePublished": published, "dateModified": modified, "inLanguage": "en-IN",
+            **({"keywords": ", ".join(seo["tags"])} if seo["tags"] else {}),
+            "mainEntityOfPage": {"@type": "WebPage", "@id": url},
+            "author": {"@type": "Organization", "name": "Vertical Infinity", "url": BLOG_ORIGIN},
+            "publisher": {"@type": "Organization", "name": "Vertical Infinity", "url": BLOG_ORIGIN,
+                          "logo": {"@type": "ImageObject", "url": f"{BLOG_ORIGIN}/vi-logo-horizontal.png"}},
+        },
+        {
+            "@context": "https://schema.org", "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{BLOG_ORIGIN}/"},
+                {"@type": "ListItem", "position": 2, "name": "Blog", "item": f"{BLOG_ORIGIN}/blog"},
+                {"@type": "ListItem", "position": 3, "name": title or "Article", "item": url},
+            ],
+        },
+    ]
+    head = _blog_meta(seo["meta_title"], seo["meta_description"], f"/blog/{slug}", robots="noindex, nofollow" if hidden else None,
+                      og_type="article", image=doc.get("cover_image"), keywords=", ".join(seo["tags"]),
+                      published=published, modified=modified, ld=ld)
+    return _blog_html_response(_blog_compose(shell, head, _blog_post_body(doc, seo["tags"], footnote)),
+                               extra={"X-Robots-Tag": "noindex"} if hidden else None)
+
+
+def _blog_list_body(heading: str, intro: str, cards: List[dict], tag_counts: dict, current: str = "") -> str:
+    e = html.escape
+    out = [f'<main style="{_SNAP_STYLE}">', '<nav aria-label="Breadcrumb"><a href="/">Home</a>'
+           + (' / <a href="/blog">Blog</a>' if current else " / Blog") + (f" / #{e(current)}" if current else "") + "</nav>",
+           f"<h1>{e(heading)}</h1><p>{e(intro)}</p>"]
+    if tag_counts:
+        out.append("<p>" + " ".join(f'<a href="/blog/tag/{e(t)}">#{e(t)}</a> ({n})' for t, n in list(tag_counts.items())[:16]) + "</p>")
+    out.append("<ul>")
+    for c in cards:
+        name = c["title"] or c["slug"].replace("-", " ").capitalize()
+        out.append(f'<li><h2><a href="/blog/{e(c["slug"])}">{e(name)}</a></h2><p>{e(c["description"] or c["subtitle"])}</p></li>')
+    out.append("</ul></main>")
+    return "".join(out)
+
+
+async def _blog_list_page(request: Request, tag: str = ""):
+    shell = await _blog_shell()
+    if not shell:
+        return await _blog_unavailable()
+    cards = await _live_blog_cards()
+    counts: dict = {}
+    for c in cards:
+        for t in c["tags"]:
+            counts[t] = counts.get(t, 0) + 1
+    counts = dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+    path = f"/blog/tag/{tag}" if tag else "/blog"
+    if tag:
+        cards = [c for c in cards if tag in c["tags"]]
+        title = f"#{tag} articles | Vertical Infinity"
+        desc = f"Articles and case studies tagged #{tag} from Vertical Infinity."
+        if not cards:
+            head = _blog_meta("Tag not found | Vertical Infinity", desc, path, robots="noindex, nofollow")
+            return _blog_html_response(_blog_compose(shell, head, ""), status=404, cache="public, s-maxage=60", extra={"X-Robots-Tag": "noindex"})
+        robots = "noindex, follow" if len(cards) < 2 else None
+    else:
+        title, desc = BLOG_INDEX_TITLE, BLOG_INDEX_DESC
+        robots = None if cards else "noindex, nofollow"
+    ld = [] if robots else [
+        {
+            "@context": "https://schema.org", "@type": "CollectionPage", "name": title, "description": desc, "url": f"{BLOG_ORIGIN}{path}",
+            "isPartOf": {"@type": "WebSite", "name": "Vertical Infinity", "url": BLOG_ORIGIN},
+            "mainEntity": {"@type": "ItemList", "itemListElement": [
+                {"@type": "ListItem", "position": i + 1, "url": f"{BLOG_ORIGIN}/blog/{c['slug']}",
+                 "name": c["title"] or c["slug"].replace("-", " ").capitalize()} for i, c in enumerate(cards)]},
+        },
+        {
+            "@context": "https://schema.org", "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": f"{BLOG_ORIGIN}/"},
+                {"@type": "ListItem", "position": 2, "name": "Blog", "item": f"{BLOG_ORIGIN}/blog"},
+                *([{"@type": "ListItem", "position": 3, "name": f"#{tag}", "item": f"{BLOG_ORIGIN}{path}"}] if tag else []),
+            ],
+        },
+    ]
+    head = _blog_meta(title, desc, path, robots=robots, ld=ld)
+    heading = f"#{tag}" if tag else "Case studies and notes"
+    return _blog_html_response(_blog_compose(shell, head, _blog_list_body(heading, desc, cards, counts, tag)),
+                               extra={"X-Robots-Tag": "noindex"} if robots and "noindex" in robots else None)
+
+
+async def blog_page_index(request: Request):
+    return await _blog_list_page(request)
+
+
+async def blog_page_tag(tag: str, request: Request):
+    return await _blog_list_page(request, blog_clean_tag(tag))
+
+
+app.add_api_route("/blog", blog_page_index, methods=["GET"], include_in_schema=False)
+app.add_api_route("/blog/tag/{tag}", blog_page_tag, methods=["GET"], include_in_schema=False)
+app.add_api_route("/blog/{slug}", blog_page_post, methods=["GET"], include_in_schema=False)
+
+
 # Footnote shown at the end of every post that has no footnote of its own. Editable in Admin > Blogs.
 BLOG_DEFAULT_FOOTNOTE = "Want to discuss something similar for your business? Talk to Vertical Infinity."
 

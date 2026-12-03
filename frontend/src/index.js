@@ -22,8 +22,13 @@ const tree = (
   </React.StrictMode>
 );
 
+// Blog pages are answered by the API with their own head tags and a plain-HTML copy of the content (data-snapshot).
+// Mount fresh over it and drop the server's head tags, since the page sets the same ones itself.
+if (container.hasAttribute("data-snapshot")) {
+  document.querySelectorAll("[data-ssr]").forEach((n) => n.remove());
+  ReactDOM.createRoot(container).render(tree);
 // Prerendered builds ship real HTML in #root — hydrate it; otherwise mount fresh (dev server).
-if (container.hasChildNodes()) {
+} else if (container.hasChildNodes()) {
   ReactDOM.hydrateRoot(container, tree, { onRecoverableError: () => {} });
 } else {
   ReactDOM.createRoot(container).render(tree);

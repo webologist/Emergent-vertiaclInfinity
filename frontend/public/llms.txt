@@ -34,7 +34,9 @@
 - [Managed Support](https://verticalinfinity.in/managed-support)
 - [Privacy Policy](https://verticalinfinity.in/privacy-policy)
 - [Terms of Service](https://verticalinfinity.in/terms-of-service)
+- [Blog](https://verticalinfinity.in/blog): case studies and practical notes on product development, automation, modernization and AI.
 - [Sitemap](https://verticalinfinity.in/sitemap.xml)
+- [Blog sitemap](https://verticalinfinity.in/blog-sitemap.xml)
 
 ## Who we work with
 

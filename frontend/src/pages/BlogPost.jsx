@@ -94,7 +94,7 @@ export default function BlogPost({ post, notice = "" }) {
       {post.metaDescription ? <meta name="description" content={post.metaDescription} /> : null}
       {post.keywords ? <meta name="keywords" content={post.keywords} /> : null}
       {post.slug ? <link rel="canonical" href={canonical} /> : null}
-      {hidden ? <meta name="robots" content="noindex, nofollow" /> : null}
+      <meta name="robots" content={hidden ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
       <meta property="og:type" content="article" />
       <meta property="og:title" content={post.docTitle} />
       {post.metaDescription ? <meta property="og:description" content={post.metaDescription} /> : null}

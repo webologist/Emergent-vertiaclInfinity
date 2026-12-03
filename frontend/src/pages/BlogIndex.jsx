@@ -133,7 +133,7 @@ export default function BlogIndex() {
       <title>{title}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={`${ORIGIN}${path}`} />
-      {robots ? <meta name="robots" content={robots} /> : null}
+      <meta name="robots" content={robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
       <meta property="og:type" content="website" />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
