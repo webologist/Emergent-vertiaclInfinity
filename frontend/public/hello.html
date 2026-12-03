@@ -19,6 +19,8 @@ body{margin:0;background:var(--ink);color:var(--fg);font:16px/1.6 Inter,system-u
 a{color:inherit}.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
 header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
 header img{height:34px;display:block}
+header .brand{display:inline-flex;align-items:center;gap:10px;color:var(--fg);text-decoration:none}
+header .brand span{font:700 17px Inter,sans-serif;letter-spacing:-.01em;white-space:nowrap}
 .btn{display:inline-flex;align-items:center;gap:8px;background:var(--red);color:#fff;border:0;border-radius:999px;padding:13px 24px;font:600 15px Inter,sans-serif;text-decoration:none;cursor:pointer;transition:transform .15s,filter .15s}
 .btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
 .btn.ghost{background:transparent;color:var(--fg);border:1px solid rgba(0,0,0,.2)}
@@ -93,7 +95,7 @@ footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--dim);fon
 <body>
 <div class="wrap">
   <header>
-    <a href="https://verticalinfinity.in/" aria-label="Vertical Infinity home"><img src="/vi-logo.png" alt="Vertical Infinity"></a>
+    <a class="brand" href="https://verticalinfinity.in/" aria-label="Vertical Infinity home"><img src="/vi-logo.png" alt=""><span>Vertical Infinity</span></a>
     <a class="btn ghost" href="tel:+918691948779" aria-label="Call +91 86919 48779"><span class="lg">Call +91 86919 48779</span><span class="sm">Call us</span></a>
   </header>
 
