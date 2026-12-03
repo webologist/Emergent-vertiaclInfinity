@@ -1087,6 +1087,10 @@ BLOG_STYLE_RULES = {
     "font-size": re.compile(r"^\d{1,3}(?:\.\d{1,2})?(?:px|em|rem|%)$"),
     "font-family": re.compile(r"^[A-Za-z0-9 ,'\"-]{1,80}$"),
     "text-align": re.compile(r"^(?:left|center|right|justify)$"),
+    "line-height": re.compile(r"^\d(?:\.\d{1,2})?$"),
+    "letter-spacing": re.compile(r"^(?:normal|-?\d(?:\.\d{1,2})?(?:px|em))$"),
+    "text-transform": re.compile(r"^(?:none|uppercase|lowercase|capitalize)$"),
+    "font-weight": re.compile(r"^(?:[1-9]00|normal|bold)$"),
 }
 BLOG_INDENT_CLASSES = {f"ql-indent-{n}" for n in range(1, 9)}
 

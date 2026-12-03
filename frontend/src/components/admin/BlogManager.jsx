@@ -254,7 +254,7 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         <Field label="Caption">{input("cover_caption")}</Field>
       </Group>
 
-      <Group title="Story" note="Use the toolbar for headings, bold, lists, quotes and links. The text is shown on the site in the standard article style.">
+      <Group title="Story" note="Use the Style dropdown and toolbar for headings, fonts, sizes, colours, spacing, lists, quotes and links. The text is shown on the site in the standard article style.">
         <div className="md:col-span-2"><Field label="About the client">{rich("client_intro")}</Field></div>
         <div className="md:col-span-2"><Field label="The issue">{rich("issue")}</Field></div>
         <Field label="Issue points" hint="One per line, shown as bullets">{area("issue_points", 4)}</Field>

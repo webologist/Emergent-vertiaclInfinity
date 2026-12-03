@@ -261,6 +261,75 @@ body {
 .blog-rich pre { background: rgb(var(--c-elevated)); border: 1px solid rgb(var(--c-fg) / 0.12); border-radius: 0.75rem; padding: 1rem 1.1rem; margin: 0 0 1.25rem; overflow-x: auto; font-size: 0.9em; }
 .blog-rich pre code { background: none; padding: 0; }
 .blog-rich hr { border: 0; border-top: 1px solid rgb(var(--c-fg) / 0.12); margin: 2rem 0; }
+/* Style dropdown + extra CSS pickers */
+.blog-rich-editor .ql-snow .ql-picker.ql-preset { width: 9rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item::before { content: "Style"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="normal"]::before { content: "Normal"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="normal"]::before { content: "Normal"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="h2"]::before { content: "Heading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="h2"]::before { content: "Heading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="h3"]::before { content: "Subheading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="h3"]::before { content: "Subheading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="h4"]::before { content: "Small heading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="h4"]::before { content: "Small heading"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="lead"]::before { content: "Lead paragraph"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="lead"]::before { content: "Lead paragraph"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="caption"]::before { content: "Caption"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="caption"]::before { content: "Caption"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="label"]::before { content: "Label (caps)"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="label"]::before { content: "Label (caps)"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-label[data-value="quote"]::before { content: "Quote"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-preset .ql-picker-item[data-value="quote"]::before { content: "Quote"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight { width: 6rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item::before { content: "Weight"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-label[data-value="300"]::before { content: "Light"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="300"]::before { content: "Light"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-label[data-value="400"]::before { content: "Regular"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="400"]::before { content: "Regular"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-label[data-value="500"]::before { content: "Medium"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="500"]::before { content: "Medium"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-label[data-value="600"]::before { content: "Semibold"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="600"]::before { content: "Semibold"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-label[data-value="700"]::before { content: "Bold"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="700"]::before { content: "Bold"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-label[data-value="800"]::before { content: "Extra bold"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-weight .ql-picker-item[data-value="800"]::before { content: "Extra bold"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight { width: 4.5rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-item::before { content: "Line"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-label[data-value="1"]::before { content: "1"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-item[data-value="1"]::before { content: "1"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-label[data-value="1.25"]::before { content: "1.25"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-item[data-value="1.25"]::before { content: "1.25"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-label[data-value="1.5"]::before { content: "1.5"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-item[data-value="1.5"]::before { content: "1.5"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-label[data-value="1.75"]::before { content: "1.75"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-item[data-value="1.75"]::before { content: "1.75"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-label[data-value="2"]::before { content: "2"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-item[data-value="2"]::before { content: "2"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-label[data-value="2.5"]::before { content: "2.5"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-lineheight .ql-picker-item[data-value="2.5"]::before { content: "2.5"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing { width: 6rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item::before { content: "Spacing"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-label[data-value="normal"]::before { content: "normal"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="normal"]::before { content: "normal"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-label[data-value="0.02em"]::before { content: "0.02em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.02em"]::before { content: "0.02em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-label[data-value="0.05em"]::before { content: "0.05em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.05em"]::before { content: "0.05em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-label[data-value="0.1em"]::before { content: "0.1em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.1em"]::before { content: "0.1em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-label[data-value="0.2em"]::before { content: "0.2em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-spacing .ql-picker-item[data-value="0.2em"]::before { content: "0.2em"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform { width: 6.5rem; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item::before { content: "Case"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-label[data-value="none"]::before { content: "As typed"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item[data-value="none"]::before { content: "As typed"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-label[data-value="uppercase"]::before { content: "UPPERCASE"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item[data-value="uppercase"]::before { content: "UPPERCASE"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-label[data-value="lowercase"]::before { content: "lowercase"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item[data-value="lowercase"]::before { content: "lowercase"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-label[data-value="capitalize"]::before { content: "Capitalize"; }
+.blog-rich-editor .ql-snow .ql-picker.ql-transform .ql-picker-item[data-value="capitalize"]::before { content: "Capitalize"; }
 /* Picker labels for the editor's font / size selectors, and rendering of the styling it can apply */
 .blog-rich-editor .ql-snow .ql-picker.ql-font { width: 9.5rem; }
 .blog-rich-editor .ql-snow .ql-picker.ql-size { width: 5rem; }
@@ -296,13 +365,6 @@ body {
 .blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="32px"]::before { content: "32"; }
 .blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-label[data-value="40px"]::before { content: "40"; }
 .blog-rich-editor .ql-snow .ql-picker.ql-size .ql-picker-item[data-value="40px"]::before { content: "40"; }
-.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label::before, .blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item::before { content: "Normal"; }
-.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="2"]::before { content: "Heading"; }
-.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="2"]::before { content: "Heading"; }
-.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="3"]::before { content: "Subheading"; }
-.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="3"]::before { content: "Subheading"; }
-.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-label[data-value="4"]::before { content: "Small heading"; }
-.blog-rich-editor .ql-snow .ql-picker.ql-header .ql-picker-item[data-value="4"]::before { content: "Small heading"; }
 .blog-rich sub, .blog-rich-editor .ql-editor sub { font-size: 0.75em; vertical-align: sub; }
 .blog-rich sup, .blog-rich-editor .ql-editor sup { font-size: 0.75em; vertical-align: super; }
 .blog-rich s, .blog-rich-editor .ql-editor s { text-decoration: line-through; }
