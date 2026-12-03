@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Eye, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { Stat, StatGrid } from "@/components/admin/Stat";
+import { ArrowLeft, ExternalLink, Eye, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-");
 const tzName = () => {
@@ -335,12 +336,38 @@ export function BlogManager({ api, withRefresh }) {
 
   const done = () => { setEditing(null); load(); };
 
+  const list = posts || [];
+  const count = (state) => list.filter((p) => p.state === state).length;
+  const upcoming = list.filter((p) => p.state === "scheduled" && p.publish_at).sort((a, b) => new Date(a.publish_at) - new Date(b.publish_at))[0];
+  const tagCount = new Set(list.flatMap((p) => p.tags || [])).size;
+  const dash = (n) => (posts === null ? "-" : n);
+
   return (
-    <section className="mt-20" data-testid="admin-blog">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <section data-testid="admin-blog">
+      <div data-testid="blog-dashboard">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <span className="overline">Blogs</span>
+            <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Dashboard</h1>
+          </div>
+          <a href="/blog" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold transition-colors hover:border-crimson" data-testid="blog-view-public">
+            <ExternalLink size={13} /> View public blog
+          </a>
+        </div>
+        <StatGrid className="mt-8">
+          <Stat label="Total posts" value={dash(list.length)} testId="blog-stat-total" />
+          <Stat label="Live" value={dash(count("live"))} sub="Visible to everyone" testId="blog-stat-live" />
+          <Stat label="Scheduled" value={dash(count("scheduled"))} sub={upcoming ? `Next: ${fmt(upcoming.publish_at)}` : "Nothing queued"} testId="blog-stat-scheduled" />
+          <Stat label="Drafts" value={dash(count("draft"))} sub="Not published" testId="blog-stat-draft" />
+          <Stat label="Topic tags" value={dash(tagCount)} sub="Across all posts" testId="blog-stat-tags" />
+          <Stat label="Hidden from search" value={dash(list.filter((p) => p.noindex).length)} sub="Marked noindex" testId="blog-stat-noindex" />
+        </StatGrid>
+      </div>
+
+      <div className="mt-16 flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="overline">Case studies and articles</span>
-          <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight">Blog</h2>
+          <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight">Posts</h2>
         </div>
         {!editing && (
           <button onClick={() => setEditing({ form: EMPTY })} className="inline-flex items-center gap-2 rounded-full bg-crimson px-5 py-2.5 text-sm font-semibold text-cwhite transition-colors hover:bg-white hover:text-ink" data-testid="blog-new">

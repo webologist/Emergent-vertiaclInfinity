@@ -1220,11 +1220,15 @@ async def _is_admin_request(request: Request) -> bool:
 
 @api_router.get("/admin/blog")
 async def admin_list_blog(user: UserOut = Depends(require_admin)):
-    cols = {"_id": 0, "id": 1, "slug": 1, "title": 1, "status": 1, "publish_at": 1, "updated_at": 1, "created_at": 1}
-    rows = await db.blog_posts.find({}, cols).sort("updated_at", -1).to_list(500)
-    for r in rows:
-        r["state"] = blog_state(r)
-    return rows
+    rows = await db.blog_posts.find({}, {**BLOG_CARD_COLS, "id": 1}).sort("updated_at", -1).to_list(500)
+    return [
+        {
+            "id": r["id"], "slug": r["slug"], "title": r.get("title", ""), "status": r.get("status"),
+            "publish_at": r.get("publish_at"), "updated_at": r.get("updated_at"), "created_at": r.get("created_at"),
+            "noindex": bool(r.get("noindex")), "tags": blog_effective_seo(r)["tags"], "state": blog_state(r),
+        }
+        for r in rows
+    ]
 
 
 @api_router.get("/admin/blog/{post_id}")

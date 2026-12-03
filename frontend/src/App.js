@@ -118,6 +118,8 @@ export function AppInner() {
         <AnalyticsTracker />
         <Routes>
           <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/blogs" element={<Admin />} />
+          <Route path="/admin/marketing" element={<Admin />} />
           <Route path="/product-development" element={<ProductDevelopment />} />
           <Route path="/workflow-automation" element={<WorkflowAutomation />} />
           <Route path="/legacy-modernization" element={<LegacyModernization />} />
