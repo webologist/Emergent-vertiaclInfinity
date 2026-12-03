@@ -8,6 +8,17 @@ const list = (v) => (Array.isArray(v) ? v.map(t).filter(Boolean) : []);
 // Paragraphs are separated by a blank line.
 export const toParas = (s) => t(s).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 
+// Story sections are rich text (sanitised HTML from the editor). Older posts hold plain text, shown as paragraphs.
+const HTML_RE = /<\/?(p|br|ul|ol|li|h[1-6]|strong|b|em|i|u|s|a|blockquote|code|pre|hr)\b/i;
+const esc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const toHtml = (v) => {
+  const s = t(v);
+  if (!s) return "";
+  if (HTML_RE.test(s)) return s;
+  return toParas(s).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+};
+const htmlText = (h) => h.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim();
+
 const SECTION_LABELS = [
   ["client", "About the client"],
   ["issue", "The issue"],
@@ -36,27 +47,27 @@ export function normalizePost(raw = {}) {
   if (t(raw.industry) || t(raw.industry_note)) facts.push({ label: "Industry", value: t(raw.industry), note: t(raw.industry_note) });
   if (t(raw.year)) facts.push({ label: "Year", value: t(raw.year) });
 
-  const issue = { paras: toParas(raw.issue), points: list(raw.issue_points), note: t(raw.issue_note) };
+  const issue = { html: toHtml(raw.issue), points: list(raw.issue_points), note: t(raw.issue_note) };
   const lessons = list(raw.lessons).map((l) => {
     const i = l.indexOf(" | ");
     return i > 0 ? { title: l.slice(0, i).trim(), body: l.slice(i + 3).trim() } : { title: "", body: l };
   });
   const testimonial = t(raw.testimonial_quote) ? { quote: t(raw.testimonial_quote), by: t(raw.testimonial_by) } : null;
   const content = {
-    client: toParas(raw.client_intro),
+    client: toHtml(raw.client_intro),
     issue,
-    solution: toParas(raw.solution),
-    results: toParas(raw.results),
-    tradeoffs: toParas(raw.tradeoffs),
+    solution: toHtml(raw.solution),
+    results: toHtml(raw.results),
+    tradeoffs: toHtml(raw.tradeoffs),
     lessons,
     testimonial,
   };
   const has = {
-    client: content.client.length > 0,
-    issue: issue.paras.length > 0 || issue.points.length > 0 || !!issue.note,
-    solution: content.solution.length > 0,
-    results: content.results.length > 0,
-    tradeoffs: content.tradeoffs.length > 0,
+    client: htmlText(content.client).length > 0,
+    issue: htmlText(issue.html).length > 0 || issue.points.length > 0 || !!issue.note,
+    solution: htmlText(content.solution).length > 0,
+    results: htmlText(content.results).length > 0,
+    tradeoffs: htmlText(content.tradeoffs).length > 0,
     lessons: lessons.length > 0,
     testimonial: !!testimonial,
   };

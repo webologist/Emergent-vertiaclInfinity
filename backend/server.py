@@ -1072,6 +1072,54 @@ async def create_callback(payload: CallbackCreate, request: Request):
 BLOG_LIST_FIELDS = {"labels", "issue_points", "lessons", "tags"}
 BLOG_LIST_ITEM_MAX = 1200
 
+# Story sections are written in a rich-text editor and stored as sanitised HTML. Older posts hold plain text,
+# which is kept as is and shown as paragraphs.
+BLOG_RICH_FIELDS = {"client_intro", "issue", "solution", "results", "tradeoffs"}
+BLOG_RICH_MAX = 30000
+BLOG_HTML_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "s", "a", "ul", "ol", "li", "h2", "h3", "h4", "blockquote", "code", "pre", "hr"}
+
+
+def _blog_fix_quill_lists(h: str) -> str:
+    """Quill 2 writes every list as <ol><li data-list="bullet|ordered">. Turn those into real <ul>/<ol> lists."""
+    def fix(m):
+        items = re.findall(r"<li([^>]*)>(.*?)</li>", m.group(0), re.S)
+        if not items:
+            return m.group(0)
+        out, kind, buf = [], None, []
+        for attrs, body in items:
+            k = "ul" if 'data-list="bullet"' in attrs else "ol"
+            if k != kind and buf:
+                out.append(f"<{kind}>{''.join(buf)}</{kind}>")
+                buf = []
+            kind = k
+            buf.append(f"<li>{body}</li>")
+        if buf:
+            out.append(f"<{kind}>{''.join(buf)}</{kind}>")
+        return "".join(out)
+    return re.sub(r"<ol>.*?</ol>", fix, h, flags=re.S)
+
+
+def blog_clean_html(value) -> str:
+    """Sanitise rich text from the editor. Plain text (older posts) is returned unchanged."""
+    v = value.strip() if isinstance(value, str) else ""
+    if not v:
+        return ""
+    if not re.search(r"<[a-zA-Z/]", v):
+        return v
+    v = _blog_fix_quill_lists(v)
+    out = nh3.clean(
+        v,
+        tags=BLOG_HTML_TAGS,
+        attributes={"a": {"href", "title"}},
+        url_schemes={"http", "https", "mailto", "tel"},
+        link_rel="noopener noreferrer",
+        strip_comments=True,
+    )
+    out = re.sub(r"<(p|h2|h3|h4|li|blockquote)>(?:\s|<br\s*/?>|&nbsp;)*</\1>", "", out)  # drop empty blocks
+    if not re.sub(r"<[^>]*>|&nbsp;|\s", "", out):
+        return ""
+    return out.strip()
+
 
 def _blog_text(max_len: int):
     return Field(default="", max_length=max_len)
@@ -1103,13 +1151,13 @@ class BlogPostIn(BaseModel):
     cover_alt: str = _blog_text(300)
     cover_caption: str = _blog_text(300)
     # Body (paragraphs are separated by a blank line)
-    client_intro: str = _blog_text(5000)
-    issue: str = _blog_text(5000)
+    client_intro: str = _blog_text(BLOG_RICH_MAX)
+    issue: str = _blog_text(BLOG_RICH_MAX)
     issue_points: List[str] = _blog_list(20)
     issue_note: str = _blog_text(1000)
-    solution: str = _blog_text(10000)
-    results: str = _blog_text(10000)
-    tradeoffs: str = _blog_text(10000)
+    solution: str = _blog_text(BLOG_RICH_MAX)
+    results: str = _blog_text(BLOG_RICH_MAX)
+    tradeoffs: str = _blog_text(BLOG_RICH_MAX)
     lessons: List[str] = _blog_list(20)
     testimonial_quote: str = _blog_text(1500)
     testimonial_by: str = _blog_text(300)
@@ -1137,6 +1185,8 @@ class BlogPostIn(BaseModel):
             return out
         if name == "noindex":
             return bool(v)
+        if name in BLOG_RICH_FIELDS:
+            return blog_clean_html(v)
         if name == "publish_at":
             return (v.strip() if isinstance(v, str) else v) or None
         if v is None:
@@ -1243,7 +1293,7 @@ async def admin_get_blog(post_id: str, user: UserOut = Depends(require_admin)):
 async def admin_create_blog(payload: BlogPostIn, user: UserOut = Depends(require_admin)):
     post_id = str(uuid.uuid4())
     data = payload.model_dump()
-    data["tags"] = blog_clean_tags(data["tags"])
+    data["tags"] = blog_clean_tags(data["tags"]) or blog_auto_tags(data)  # generated on submit when none are given
     data["slug"] = await unique_blog_slug(blog_slugify(data["slug"] or data["title"]) or f"post-{post_id[:8]}")
     now = now_iso()
     doc = {"id": post_id, **data, "created_at": now, "updated_at": now, "updated_by": user.email}
@@ -1257,7 +1307,7 @@ async def admin_update_blog(post_id: str, payload: BlogPostIn, user: UserOut = D
     if not existing:
         raise HTTPException(status_code=404, detail="Post not found")
     data = payload.model_dump()
-    data["tags"] = blog_clean_tags(data["tags"])
+    data["tags"] = blog_clean_tags(data["tags"]) or blog_auto_tags(data)  # generated on submit when none are given
     data["slug"] = await unique_blog_slug(
         blog_slugify(data["slug"] or data["title"]) or existing["slug"], exclude_id=post_id)
     data["updated_at"] = now_iso()
@@ -1289,7 +1339,8 @@ BLOG_TITLE_MAX = 60
 
 def _bl_clean(text) -> str:
     """Collapse whitespace and drop [bracketed placeholder] text."""
-    text = re.sub(r"\[[^\]]*\]", " ", text or "")
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text or ""))  # rich-text fields hold HTML
+    text = re.sub(r"\[[^\]]*\]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
 
 

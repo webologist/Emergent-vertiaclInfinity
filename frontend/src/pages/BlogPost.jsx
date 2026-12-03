@@ -27,13 +27,8 @@ const Block = ({ id, title, children }) => (
   </section>
 );
 
-const Paras = ({ items }) => (
-  <div className="max-w-3xl">
-    {items.map((p, i) => (
-      <p key={i} className="mb-5 whitespace-pre-line text-base leading-relaxed text-white/80">{p}</p>
-    ))}
-  </div>
-);
+// Rich-text story section. HTML is sanitised on the server when saved; styling lives in `.blog-rich` (index.css).
+const Rich = ({ html }) => <div className="blog-rich max-w-3xl" dangerouslySetInnerHTML={{ __html: html }} />;
 
 const Bullets = ({ items }) => (
   <ul className="flex flex-col gap-3">
@@ -213,20 +208,20 @@ export default function BlogPost({ post, notice = "" }) {
 
               <article className="min-w-0 max-w-4xl" data-testid="blog-post-content">
                 {has.client && (
-                  <Block id="client" title="About the client"><Paras items={c.client} /></Block>
+                  <Block id="client" title="About the client"><Rich html={c.client} /></Block>
                 )}
 
                 {has.issue && (
                   <Block id="issue" title="The issue">
-                    {c.issue.paras.length > 0 && <Paras items={c.issue.paras} />}
+                    {c.issue.html && <Rich html={c.issue.html} />}
                     {c.issue.points.length > 0 && <Bullets items={c.issue.points} />}
                     {c.issue.note && <p className="mt-6 max-w-3xl border-l-2 border-crimson pl-5 text-base leading-relaxed text-white/90">{c.issue.note}</p>}
                   </Block>
                 )}
 
-                {has.solution && <Block id="solution" title="How we solved it"><Paras items={c.solution} /></Block>}
-                {has.results && <Block id="results" title="Results"><Paras items={c.results} /></Block>}
-                {has.tradeoffs && <Block id="tradeoffs" title="Challenges and trade-offs"><Paras items={c.tradeoffs} /></Block>}
+                {has.solution && <Block id="solution" title="How we solved it"><Rich html={c.solution} /></Block>}
+                {has.results && <Block id="results" title="Results"><Rich html={c.results} /></Block>}
+                {has.tradeoffs && <Block id="tradeoffs" title="Challenges and trade-offs"><Rich html={c.tradeoffs} /></Block>}
 
                 {has.lessons && (
                   <Block id="lessons" title="Lessons learnt">

@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Stat, StatGrid } from "@/components/admin/Stat";
+import { toHtml } from "@/data/blog";
+// Lazy: the editor pulls in Quill, which touches `document` at import time (breaks build-time prerender).
+const RichText = lazy(() => import("@/components/admin/RichText"));
+const RICH = ["client_intro", "issue", "solution", "results", "tradeoffs"];
 import { ArrowLeft, ExternalLink, Eye, Loader2, Pencil, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-");
@@ -37,7 +41,7 @@ const commas = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
 function toForm(doc) {
   const f = { ...EMPTY };
   Object.keys(EMPTY).forEach((k) => {
-    if (typeof doc[k] === "string") f[k] = doc[k];
+    if (typeof doc[k] === "string") f[k] = RICH.includes(k) ? toHtml(doc[k]) : doc[k];
   });
   f.noindex = !!doc.noindex;
   f.labels = (doc.labels || []).join(", ");
@@ -93,6 +97,11 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
 
   const input = (k, props = {}) => <input className={`${inputCls} mt-2`} value={form[k]} onChange={set(k)} data-testid={`blog-field-${k}`} {...props} />;
+  const rich = (k) => (
+    <Suspense fallback={<div className="mt-2 h-40 animate-pulse rounded-xl border border-white/10" />}>
+      <RichText value={form[k]} onChange={(v) => setForm((f) => ({ ...f, [k]: v }))} testId={`blog-field-${k}`} />
+    </Suspense>
+  );
   const area = (k, rows = 4, props = {}) => <textarea className={`${inputCls} mt-2 leading-relaxed`} rows={rows} value={form[k]} onChange={set(k)} data-testid={`blog-field-${k}`} {...props} />;
 
   const upload = async (e) => {
@@ -148,7 +157,9 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         initial?.id ? api.put(`/api/admin/blog/${initial.id}`, payload) : api.post("/api/admin/blog", payload),
       );
       const state = res.data.state;
-      toast.success(state === "live" ? "Saved. The post is live." : state === "scheduled" ? `Saved. Goes live ${fmt(res.data.publish_at)}.` : "Saved as draft.");
+      const base = state === "live" ? "Saved. The post is live." : state === "scheduled" ? `Saved. Goes live ${fmt(res.data.publish_at)}.` : "Saved as draft.";
+      const generated = !form.tags.trim() && (res.data.tags || []).length > 0;
+      toast.success(generated ? `${base} Tags generated: ${res.data.tags.map((t) => `#${t}`).join(" ")}. Edit the post to change them.` : base);
       onSaved();
     } catch (err) {
       const d = err.response?.data?.detail;
@@ -243,14 +254,14 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         <Field label="Caption">{input("cover_caption")}</Field>
       </Group>
 
-      <Group title="Story" note="Separate paragraphs with a blank line.">
-        <div className="md:col-span-2"><Field label="About the client">{area("client_intro", 5)}</Field></div>
-        <div className="md:col-span-2"><Field label="The issue">{area("issue", 5)}</Field></div>
+      <Group title="Story" note="Use the toolbar for headings, bold, lists, quotes and links. The text is shown on the site in the standard article style.">
+        <div className="md:col-span-2"><Field label="About the client">{rich("client_intro")}</Field></div>
+        <div className="md:col-span-2"><Field label="The issue">{rich("issue")}</Field></div>
         <Field label="Issue points" hint="One per line, shown as bullets">{area("issue_points", 4)}</Field>
         <Field label="Issue highlight" hint="One short line shown with a red rule">{area("issue_note", 4)}</Field>
-        <div className="md:col-span-2"><Field label="How we solved it">{area("solution", 7)}</Field></div>
-        <div className="md:col-span-2"><Field label="Results">{area("results", 6)}</Field></div>
-        <div className="md:col-span-2"><Field label="Challenges and trade-offs">{area("tradeoffs", 6)}</Field></div>
+        <div className="md:col-span-2"><Field label="How we solved it">{rich("solution")}</Field></div>
+        <div className="md:col-span-2"><Field label="Results">{rich("results")}</Field></div>
+        <div className="md:col-span-2"><Field label="Challenges and trade-offs">{rich("tradeoffs")}</Field></div>
         <div className="md:col-span-2"><Field label="Lessons learnt" hint="One per line. Use “Bold lead | explanation” to make the first part bold.">{area("lessons", 5)}</Field></div>
       </Group>
 
@@ -258,7 +269,7 @@ function BlogEditor({ api, withRefresh, initial, onClose, onSaved }) {
         <div className="md:col-span-2"><Field label="Client quote">{area("testimonial_quote", 3)}</Field></div>
         <div className="md:col-span-2"><Field label="Quote attribution" hint="For example: Head of Credit Operations, a mid-size lender">{input("testimonial_by")}</Field></div>
         <div className="md:col-span-2"><Field label="Disclosure note" hint="Small print at the end of the article">{area("disclosure", 2)}</Field></div>
-        <div className="md:col-span-2"><Field label="Topic tags (#hashtags)" hint="Comma separated, for example: fintech, kafka, case-study. Leave empty and tags are generated from the content. Each tag gets its own page at /blog/tag/name.">{input("tags")}</Field></div>
+        <div className="md:col-span-2"><Field label="Topic tags (#hashtags)" hint="Leave empty and tags are generated from the content when you save. You can edit them any time. Each tag gets its own page at /blog/tag/name.">{input("tags")}</Field></div>
       </Group>
 
       <Group title="Call to action" note="The red contact band at the bottom. Leave both empty to hide it.">
