@@ -1,0 +1,41 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Vertical Infinity enquiry API",
+    "version": "1.0.0",
+    "description": "Submit a business enquiry to Vertical Infinity. Intended for AI agents acting on behalf of a person who has approved the exact message. Rate-limited per IP."
+  },
+  "servers": [{ "url": "https://verticalinfinity.in" }],
+  "paths": {
+    "/api/contact": {
+      "post": {
+        "operationId": "submitEnquiry",
+        "summary": "Send an enquiry to the Vertical Infinity team",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "email", "message"],
+                "properties": {
+                  "name": { "type": "string", "maxLength": 120 },
+                  "email": { "type": "string", "format": "email", "description": "The person's own address; replies go here." },
+                  "message": { "type": "string", "maxLength": 4000 },
+                  "company": { "type": "string", "maxLength": 160 },
+                  "topic": { "type": "string", "maxLength": 80, "default": "General", "examples": ["Automation", "Product Development", "Legacy Modernization", "General"] },
+                  "source": { "type": "string", "maxLength": 80, "description": "How the person found us, e.g. an AI assistant." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Enquiry recorded; the team is alerted by email. Returns the stored record (id, status, created_at)." },
+          "422": { "description": "Validation error (missing field or invalid email)." },
+          "429": { "description": "Rate limit reached. Retry later." }
+        }
+      }
+    }
+  }
+}
