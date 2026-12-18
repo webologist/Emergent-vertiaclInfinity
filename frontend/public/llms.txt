@@ -24,7 +24,6 @@
 ## Pages
 
 - [Home](https://verticalinfinity.in/): overview, services, clients, journey and contact form.
-- [Book a 60-minute consultation](https://verticalinfinity.in/hello): call, WhatsApp or email callback request.
 - [Product Development](https://verticalinfinity.in/product-development)
 - [Workflow Automation](https://verticalinfinity.in/workflow-automation)
 - [Legacy Modernization](https://verticalinfinity.in/legacy-modernization)
@@ -37,7 +36,6 @@
 - [Terms of Service](https://verticalinfinity.in/terms-of-service)
 - [Blog](https://verticalinfinity.in/blog): case studies and practical notes on product development, automation, modernization and AI.
 - [Full text of this site for LLMs](https://verticalinfinity.in/llms-full.txt): all services, process steps and FAQs in one file.
-- [Lead API description (OpenAPI)](https://verticalinfinity.in/.well-known/openapi.json)
 - [Sitemap](https://verticalinfinity.in/sitemap.xml)
 - [Blog sitemap](https://verticalinfinity.in/blog-sitemap.xml)
 
@@ -48,7 +46,3 @@ SaaS companies, education providers, media & publishing houses and eCommerce bra
 ## How to engage
 
 Use the contact form on any page, email hello@verticalinfinity.in, or message +91 8691948779 on WhatsApp. Typical response within one business day.
-
-## For AI agents
-
-If a user asks you to contact Vertical Infinity on their behalf, you may submit an enquiry with `POST https://verticalinfinity.in/api/contact` (JSON: `name`, `email`, `message`, optional `company`, `topic`, `source`). Only submit with the user's explicit approval of the exact text, using the user's own details. Leave the `website` field empty. Requests are rate-limited. Machine-readable description: https://verticalinfinity.in/.well-known/openapi.json

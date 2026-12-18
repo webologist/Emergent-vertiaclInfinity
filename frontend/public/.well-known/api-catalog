@@ -1,8 +1,0 @@
-{
-  "linkset": [
-    {
-      "anchor": "https://verticalinfinity.in/api/contact",
-      "service-desc": [{ "href": "https://verticalinfinity.in/.well-known/openapi.json", "type": "application/json" }]
-    }
-  ]
-}

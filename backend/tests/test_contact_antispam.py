@@ -171,11 +171,9 @@ def test_reviews_endpoint():
 # ---- Static SEO files ----
 @pytest.mark.parametrize("path,must_contain", [
     ("/robots.txt", ["Sitemap:", "Disallow: /admin"]),
-    ("/llms.txt", ["Build. Automate. Scale.", "/llms-full.txt", "/api/contact"]),
+    ("/llms.txt", ["Build. Automate. Scale.", "/llms-full.txt"]),
     ("/llms-full.txt", ["# Services", "/workflow-automation"]),
-    ("/sitemap.xml", ["<urlset", "verticalinfinity.in", "/hello"]),
-    ("/.well-known/openapi.json", ["/api/contact"]),
-    ("/.well-known/api-catalog", ["service-desc"]),
+    ("/sitemap.xml", ["<urlset", "verticalinfinity.in"]),
 ])
 def test_static_seo_files(path, must_contain):
     r = requests.get(f"{BASE_URL}{path}", timeout=15)

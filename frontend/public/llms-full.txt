@@ -374,6 +374,4 @@ SaaS companies, education providers, media & publishing houses and eCommerce bra
 
 ## How to engage
 
-Use the contact form on any page, book a call at https://verticalinfinity.in/hello, email hello@verticalinfinity.in, or message +91 8691948779 on WhatsApp. Typical response within one business day.
-
-AI agents acting for a user: see the "For AI agents" section of https://verticalinfinity.in/llms.txt and https://verticalinfinity.in/.well-known/openapi.json.
+Use the contact form on any page, email hello@verticalinfinity.in, or message +91 8691948779 on WhatsApp. Typical response within one business day.
