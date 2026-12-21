@@ -49,13 +49,13 @@ function Card({ post, activeTag }) {
         {(post.subtitle || post.description) && (
           <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-white/70">{post.subtitle || post.description}</p>
         )}
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
+        <div className="mt-auto flex flex-col gap-3 pt-5">
           {post.tags.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {post.tags.slice(0, 3).map((t) => <TagChip key={t} tag={t} active={t === activeTag} />)}
             </div>
           ) : <span />}
-          <Link to={href} className="inline-flex items-center gap-1.5 rounded-full bg-crimson px-5 py-2 text-sm font-semibold text-cwhite transition-colors duration-300 hover:bg-crimson/85" aria-label={`Read ${title}`}>
+          <Link to={href} className="inline-flex items-center gap-1.5 self-center rounded-full bg-crimson px-5 py-2 text-sm font-semibold text-cwhite transition-colors duration-300 hover:bg-crimson/85" aria-label={`Read ${title}`}>
             Read <ArrowRight size={14} />
           </Link>
         </div>
