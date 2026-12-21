@@ -16,18 +16,7 @@ const INDEX_DESC =
 
 const prettySlug = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
-function TagChip({ tag, active }) {
-  return (
-    <Link
-      to={`/blog/tag/${tag}`}
-      className={`rounded-full border px-3 py-1 text-xs transition-colors duration-300 hover:border-crimson hover:text-white ${active ? "border-crimson text-white" : "border-white/15 text-dim"}`}
-    >
-      #{tag}
-    </Link>
-  );
-}
-
-function Card({ post, activeTag }) {
+function Card({ post }) {
   const title = post.title || prettySlug(post.slug);
   const href = `/blog/${post.slug}`;
   return (
@@ -50,11 +39,6 @@ function Card({ post, activeTag }) {
           <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-white/70">{post.subtitle || post.description}</p>
         )}
         <div className="mt-auto flex flex-col gap-3 pt-5">
-          {post.tags.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {post.tags.slice(0, 3).map((t) => <TagChip key={t} tag={t} active={t === activeTag} />)}
-            </div>
-          ) : <span />}
           <Link to={href} className="inline-flex items-center gap-1.5 self-center rounded-full bg-crimson px-5 py-2 text-sm font-semibold text-cwhite transition-colors duration-300 hover:bg-crimson/85" aria-label={`Read ${title}`}>
             Read <ArrowRight size={14} />
           </Link>
@@ -190,7 +174,7 @@ export default function BlogIndex() {
             )}
             {status === "ready" && posts.length > 0 && (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" data-testid="blog-grid">
-                {posts.map((p) => <Card key={p.slug} post={p} activeTag={tag} />)}
+                {posts.map((p) => <Card key={p.slug} post={p} />)}
               </div>
             )}
           </div>
