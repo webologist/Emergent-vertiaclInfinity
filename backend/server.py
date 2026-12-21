@@ -1721,7 +1721,8 @@ def _blog_post_body(doc: dict, tags: List[str], footnote: str) -> str:
     if (doc.get("issue_note") or "").strip():
         issue += f"<p>{e(doc['issue_note'].strip())}</p>"
     section("The issue", issue)
-    section("How we solved it", _blog_rich_out(doc.get("solution")))
+    has_issue = bool(re.sub(r"<[^>]*>|&nbsp;|\s", "", issue))
+    section("How we solved it" if has_issue else "Issues and how we solved them", _blog_rich_out(doc.get("solution")))
     section("Results", _blog_rich_out(doc.get("results")))
     section("Challenges and trade-offs", _blog_rich_out(doc.get("tradeoffs")))
     lessons = []
