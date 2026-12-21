@@ -38,6 +38,7 @@
 - [Full text of this site for LLMs](https://verticalinfinity.in/llms-full.txt): all services, process steps and FAQs in one file.
 - [Sitemap](https://verticalinfinity.in/sitemap.xml)
 - [Blog sitemap](https://verticalinfinity.in/blog-sitemap.xml)
+- [Blog RSS feed](https://verticalinfinity.in/blog-feed.xml): latest case studies and notes.
 
 ## Who we work with
 

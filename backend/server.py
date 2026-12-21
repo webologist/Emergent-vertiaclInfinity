@@ -1590,7 +1590,38 @@ async def blog_sitemap_xml():
     return Response(content=body, media_type="application/xml", headers={"Cache-Control": "public, s-maxage=300"})
 
 
+async def blog_feed_xml():
+    """RSS 2.0 feed of the latest live, indexable posts (helps feed readers, aggregators and AI crawlers find new posts)."""
+    cards = [c for c in await _live_blog_cards() if not c["noindex"]][:30]
+    items = []
+    for c in cards:
+        url = f"{BLOG_ORIGIN}/blog/{c['slug']}"
+        name = c["title"] or c["slug"].replace("-", " ").capitalize()
+        desc = c["description"] or c["subtitle"] or ""
+        items.append(
+            f'<item><title>{html.escape(name)}</title><link>{html.escape(url)}</link><guid isPermaLink="true">{html.escape(url)}</guid>'
+            f"<pubDate>{_rfc822(c['published_at'])}</pubDate><description>{html.escape(desc)}</description>"
+            + "".join(f"<category>{html.escape(t)}</category>" for t in c["tags"][:6]) + "</item>"
+        )
+    built = _rfc822(cards[0]["updated_at"] or cards[0]["published_at"]) if cards else _rfc822(datetime.now(timezone.utc).isoformat())
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
+        "<title>Vertical Infinity Blog</title>"
+        f"<link>{BLOG_ORIGIN}/blog</link><description>{html.escape(BLOG_INDEX_DESC)}</description><language>en-in</language>"
+        f"<lastBuildDate>{built}</lastBuildDate>"
+        f'<atom:link href="{BLOG_ORIGIN}/blog-feed.xml" rel="self" type="application/rss+xml"/>'
+        + "".join(items) + "</channel></rss>\n"
+    )
+    return Response(content=body, media_type="application/rss+xml", headers={"Cache-Control": "public, s-maxage=300"})
+
+
+def _rfc822(v) -> str:
+    return _bl_dt(v).strftime("%a, %d %b %Y %H:%M:%S +0000")
+
+
 app.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], include_in_schema=False)
+app.add_api_route("/blog-feed.xml", blog_feed_xml, methods=["GET"], include_in_schema=False)
+api_router.add_api_route("/blog-feed.xml", blog_feed_xml, methods=["GET"], include_in_schema=False)
 api_router.add_api_route("/blog-sitemap.xml", blog_sitemap_xml, methods=["GET"], include_in_schema=False)
 
 
@@ -1647,6 +1678,7 @@ def _blog_meta(title, description, path, robots=None, og_type="website", image=N
         t.append(f'<meta name="keywords" content="{q(keywords)}" data-ssr="1"/>')
     t.append(f'<link rel="canonical" href="{q(url)}" data-ssr="1"/>')
     t.append(f'<meta name="robots" content="{q(robots or BLOG_ROBOTS_OK)}" data-ssr="1"/>')
+    t.append(f'<link rel="alternate" type="application/rss+xml" title="Vertical Infinity Blog" href="{BLOG_ORIGIN}/blog-feed.xml" data-ssr="1"/>')
     img = _blog_abs(image)
     for prop, val in (("og:type", og_type), ("og:title", title), ("og:description", description), ("og:url", url), ("og:image", img)):
         t.append(f'<meta property="{prop}" content="{q(val)}" data-ssr="1"/>')
@@ -1780,9 +1812,13 @@ async def blog_page_post(slug: str, request: Request):
             "description": seo["meta_description"], "image": [_blog_abs(doc.get("cover_image"))],
             "datePublished": published, "dateModified": modified, "inLanguage": "en-IN",
             **({"keywords": ", ".join(seo["tags"])} if seo["tags"] else {}),
+            **({"articleSection": doc["labels"][0]} if doc.get("labels") else {}),
+            **({"about": [{"@type": "Thing", "name": t} for t in seo["tags"][:6]]} if seo["tags"] else {}),
             "mainEntityOfPage": {"@type": "WebPage", "@id": url},
-            "author": {"@type": "Organization", "name": "Vertical Infinity", "url": BLOG_ORIGIN},
-            "publisher": {"@type": "Organization", "name": "Vertical Infinity", "url": BLOG_ORIGIN,
+            "isPartOf": {"@type": "Blog", "@id": f"{BLOG_ORIGIN}/blog#blog", "name": "Vertical Infinity Blog", "url": f"{BLOG_ORIGIN}/blog"},
+            "speakable": {"@type": "SpeakableSpecification", "cssSelector": ["article h1", "article h1 + p"]},
+            "author": {"@type": "Organization", "@id": f"{BLOG_ORIGIN}/#organization", "name": "Vertical Infinity", "url": BLOG_ORIGIN},
+            "publisher": {"@type": "Organization", "@id": f"{BLOG_ORIGIN}/#organization", "name": "Vertical Infinity", "url": BLOG_ORIGIN,
                           "logo": {"@type": "ImageObject", "url": f"{BLOG_ORIGIN}/vi-logo-horizontal.png"}},
         },
         {
@@ -1841,10 +1877,20 @@ async def _blog_list_page(request: Request, tag: str = ""):
     ld = [] if robots else [
         {
             "@context": "https://schema.org", "@type": "CollectionPage", "name": title, "description": desc, "url": f"{BLOG_ORIGIN}{path}",
+            "inLanguage": "en-IN",
             "isPartOf": {"@type": "WebSite", "name": "Vertical Infinity", "url": BLOG_ORIGIN},
+            "publisher": {"@type": "Organization", "@id": f"{BLOG_ORIGIN}/#organization", "name": "Vertical Infinity", "url": BLOG_ORIGIN},
             "mainEntity": {"@type": "ItemList", "itemListElement": [
                 {"@type": "ListItem", "position": i + 1, "url": f"{BLOG_ORIGIN}/blog/{c['slug']}",
                  "name": c["title"] or c["slug"].replace("-", " ").capitalize()} for i, c in enumerate(cards)]},
+        },
+        {
+            "@context": "https://schema.org", "@type": "Blog", "@id": f"{BLOG_ORIGIN}/blog#blog", "name": "Vertical Infinity Blog",
+            "description": BLOG_INDEX_DESC, "url": f"{BLOG_ORIGIN}/blog", "inLanguage": "en-IN",
+            "publisher": {"@type": "Organization", "@id": f"{BLOG_ORIGIN}/#organization"},
+            "blogPost": [{"@type": "BlogPosting", "headline": (c["title"] or c["slug"].replace("-", " ").capitalize())[:110],
+                          "url": f"{BLOG_ORIGIN}/blog/{c['slug']}",
+                          **({"datePublished": c["published_at"]} if c["published_at"] else {})} for c in cards[:20]],
         },
         {
             "@context": "https://schema.org", "@type": "BreadcrumbList",

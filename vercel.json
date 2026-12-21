@@ -9,6 +9,7 @@
   "rewrites": [
     { "source": "/hello", "destination": "/hello.html" },
     { "source": "/blog-sitemap.xml", "destination": "/api/index" },
+    { "source": "/blog-feed.xml", "destination": "/api/index" },
     { "source": "/blog", "destination": "/api/index" },
     { "source": "/blog/tag/:tag", "destination": "/api/index" },
     { "source": "/blog/:slug", "destination": "/api/index" },
