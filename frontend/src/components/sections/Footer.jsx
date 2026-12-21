@@ -15,7 +15,6 @@ const ROUTE_LINKS = {
   "Digital Commerce": "/digital-commerce",
   "Performance Services": "/performance-services",
   "Managed Support": "/managed-support",
-  "Case Studies": "/blog",
 };
 
 const DEST = {
@@ -34,6 +33,7 @@ const destFor = (l) => DEST[l] || "#contact";
 
 const EXTERNAL_LINKS = {
   "Domain, Hosting, Email": "https://zxis000.supersite2.myorderbox.com/",
+  "Case Studies": "https://verticalinfinity.in/blog",
 };
 
 const WIP_LINKS = new Set([
@@ -97,8 +97,7 @@ export default function Footer() {
                       ) : EXTERNAL_LINKS[l] ? (
                         <a
                           href={EXTERNAL_LINKS[l]}
-                          target="_blank"
-                          rel="noreferrer"
+                          {...(EXTERNAL_LINKS[l].startsWith("https://verticalinfinity.in") ? {} : { target: "_blank", rel: "noreferrer" })}
                           className="text-left text-sm text-dim transition-colors duration-300 hover:text-crimson"
                           data-testid={`footer-link-${l.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}`}
                         >
