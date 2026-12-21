@@ -15,10 +15,6 @@ const INDEX_DESC =
   "Case studies and practical notes from Vertical Infinity on product development, workflow automation, legacy modernization and AI automation.";
 
 const prettySlug = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-const dateOf = (iso) => {
-  const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
-};
 
 function TagChip({ tag, active }) {
   return (
@@ -34,7 +30,6 @@ function TagChip({ tag, active }) {
 function Card({ post, activeTag }) {
   const title = post.title || prettySlug(post.slug);
   const href = `/blog/${post.slug}`;
-  const when = dateOf(post.published_at);
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface transition-colors duration-300 hover:border-crimson/60" data-testid="blog-card">
       {post.cover_image ? (
@@ -43,10 +38,9 @@ function Card({ post, activeTag }) {
         </Link>
       ) : null}
       <div className="flex flex-1 flex-col p-6">
-        {(post.labels.length > 0 || when) && (
+        {post.labels.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-dim">
             {post.labels[0] && <span className="text-crimson">{post.labels[0]}</span>}
-            {when && <span>{when}</span>}
           </div>
         )}
         <h2 className="mt-3 font-display text-xl font-bold leading-snug tracking-tight">
