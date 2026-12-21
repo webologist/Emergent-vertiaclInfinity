@@ -6,6 +6,7 @@ import Footer from "@/components/sections/Footer";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { Reveal } from "@/components/Reveal";
 import { useJsonLd } from "@/lib/jsonld";
+import { SOLUTION_ONLY_LABEL } from "@/data/blog";
 
 const ORIGIN = "https://verticalinfinity.in";
 
@@ -219,7 +220,7 @@ export default function BlogPost({ post, notice = "" }) {
                   </Block>
                 )}
 
-                {has.solution && <Block id="solution" title="How we solved it"><Rich html={c.solution} /></Block>}
+                {has.solution && <Block id="solution" title={has.issue ? "How we solved it" : SOLUTION_ONLY_LABEL}><Rich html={c.solution} /></Block>}
                 {has.results && <Block id="results" title="Results"><Rich html={c.results} /></Block>}
                 {has.tradeoffs && <Block id="tradeoffs" title="Challenges and trade-offs"><Rich html={c.tradeoffs} /></Block>}
 
