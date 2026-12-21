@@ -55,7 +55,7 @@ function Card({ post, activeTag }) {
               {post.tags.slice(0, 3).map((t) => <TagChip key={t} tag={t} active={t === activeTag} />)}
             </div>
           ) : <span />}
-          <Link to={href} className="inline-flex items-center gap-1.5 rounded-full bg-crimson px-5 py-2 text-sm font-semibold text-white transition-colors duration-300 hover:bg-crimson/85" aria-label={`Read ${title}`}>
+          <Link to={href} className="inline-flex items-center gap-1.5 rounded-full bg-crimson px-5 py-2 text-sm font-semibold text-cwhite transition-colors duration-300 hover:bg-crimson/85" aria-label={`Read ${title}`}>
             Read <ArrowRight size={14} />
           </Link>
         </div>
