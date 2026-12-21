@@ -148,13 +148,13 @@ export default function BlogIndex() {
             {tags.length > 0 && (
               <div className="mt-8" aria-label="Browse by tag" data-testid="blog-tag-filter">
                 {/* Industry tags: big, bold, highlighted */}
-                <div className="flex flex-wrap items-center gap-3" data-testid="blog-industry-tags">
-                  <Link to="/blog" className={`rounded-full border-2 px-6 py-2.5 text-base font-extrabold uppercase tracking-wide transition-colors duration-300 hover:border-crimson ${!tag ? "border-crimson text-white" : "border-white/25 text-dim hover:text-white"}`}>All</Link>
+                <div className="flex flex-wrap items-center gap-2" data-testid="blog-industry-tags">
+                  <Link to="/blog" className={`rounded-full border-2 px-4 py-1.5 text-sm font-extrabold uppercase tracking-wide transition-colors duration-300 hover:border-crimson ${!tag ? "border-crimson text-white" : "border-white/25 text-dim hover:text-white"}`}>All</Link>
                   {industryTags.map((t) => (
                     <Link
                       key={t.tag}
                       to={`/blog/tag/${t.tag}`}
-                      className={`rounded-full border-2 border-crimson px-6 py-2.5 text-base font-extrabold tracking-wide transition-colors duration-300 ${t.tag === tag ? "bg-crimson text-cwhite" : "bg-crimson/10 text-crimson hover:bg-crimson hover:text-cwhite"}`}
+                      className={`rounded-full border-2 border-crimson px-4 py-1.5 text-sm font-extrabold tracking-wide transition-colors duration-300 ${t.tag === tag ? "bg-crimson text-cwhite" : "bg-crimson/10 text-crimson hover:bg-crimson hover:text-cwhite"}`}
                     >
                       #{t.tag} <span className="font-semibold opacity-70">{t.count}</span>
                     </Link>
