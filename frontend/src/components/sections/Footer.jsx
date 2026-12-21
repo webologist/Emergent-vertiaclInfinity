@@ -15,6 +15,7 @@ const ROUTE_LINKS = {
   "Digital Commerce": "/digital-commerce",
   "Performance Services": "/performance-services",
   "Managed Support": "/managed-support",
+  "Case Studies": "/blog",
 };
 
 const DEST = {
@@ -36,7 +37,6 @@ const EXTERNAL_LINKS = {
 };
 
 const WIP_LINKS = new Set([
-  "Case Studies",
   "Social Responsibility",
   "Platform Modernization",
   "Product Engineering",
