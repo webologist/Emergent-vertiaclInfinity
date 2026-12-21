@@ -14,7 +14,10 @@ const INDEX_TITLE = "Blog: case studies and insights | Vertical Infinity";
 const INDEX_DESC =
   "Case studies and practical notes from Vertical Infinity on product development, workflow automation, legacy modernization and AI automation.";
 
-const prettySlug = (s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+// Tags that name an industry. Shown as the big highlighted row on the blog index.
+const INDUSTRY_TAGS = ["fintech", "digitalgold", "education", "edtech", "ecommerce", "clinicwebsite"];
+
+const prettySlug =(s) => s.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 function Card({ post }) {
   const title = post.title || prettySlug(post.slug);
@@ -65,6 +68,9 @@ export default function BlogIndex() {
   }, [tag]);
 
   const { status, posts, tags } = view;
+  // Industry tags are pulled out of the list and shown first; everything else is a plain link below.
+  const industryTags = INDUSTRY_TAGS.map((name) => tags.find((t) => t.tag === name)).filter(Boolean);
+  const otherTags = tags.filter((t) => !INDUSTRY_TAGS.includes(t.tag)).slice(0, 16);
   const path = tag ? `/blog/tag/${tag}` : "/blog";
   const title = tag ? `#${tag} articles | Vertical Infinity` : INDEX_TITLE;
   const description = tag ? `Articles and case studies tagged #${tag} from Vertical Infinity.` : INDEX_DESC;
@@ -140,17 +146,34 @@ export default function BlogIndex() {
               <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/75">{description}</p>
             </Reveal>
             {tags.length > 0 && (
-              <div className="mt-8 flex flex-wrap items-center gap-2" aria-label="Browse by tag" data-testid="blog-tag-filter">
-                <Link to="/blog" className={`rounded-full border px-3 py-1 text-xs transition-colors duration-300 hover:border-crimson hover:text-white ${!tag ? "border-crimson text-white" : "border-white/15 text-dim"}`}>All</Link>
-                {tags.slice(0, 16).map((t) => (
-                  <Link
-                    key={t.tag}
-                    to={`/blog/tag/${t.tag}`}
-                    className={`rounded-full border px-3 py-1 text-xs transition-colors duration-300 hover:border-crimson hover:text-white ${t.tag === tag ? "border-crimson text-white" : "border-white/15 text-dim"}`}
-                  >
-                    #{t.tag} <span className="opacity-60">{t.count}</span>
-                  </Link>
-                ))}
+              <div className="mt-8" aria-label="Browse by tag" data-testid="blog-tag-filter">
+                {/* Industry tags: big, bold, highlighted */}
+                <div className="flex flex-wrap items-center gap-3" data-testid="blog-industry-tags">
+                  <Link to="/blog" className={`rounded-full border-2 px-6 py-2.5 text-base font-extrabold uppercase tracking-wide transition-colors duration-300 hover:border-crimson ${!tag ? "border-crimson text-white" : "border-white/25 text-dim hover:text-white"}`}>All</Link>
+                  {industryTags.map((t) => (
+                    <Link
+                      key={t.tag}
+                      to={`/blog/tag/${t.tag}`}
+                      className={`rounded-full border-2 border-crimson px-6 py-2.5 text-base font-extrabold tracking-wide transition-colors duration-300 ${t.tag === tag ? "bg-crimson text-cwhite" : "bg-crimson/10 text-crimson hover:bg-crimson hover:text-cwhite"}`}
+                    >
+                      #{t.tag} <span className="font-semibold opacity-70">{t.count}</span>
+                    </Link>
+                  ))}
+                </div>
+                {/* Other hashtags: simple links below */}
+                {otherTags.length > 0 && (
+                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm" data-testid="blog-other-tags">
+                    {otherTags.map((t) => (
+                      <Link
+                        key={t.tag}
+                        to={`/blog/tag/${t.tag}`}
+                        className={`underline-offset-4 transition-colors duration-300 hover:text-crimson hover:underline ${t.tag === tag ? "font-semibold text-crimson underline" : "text-dim"}`}
+                      >
+                        #{t.tag} <span className="opacity-60">{t.count}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
