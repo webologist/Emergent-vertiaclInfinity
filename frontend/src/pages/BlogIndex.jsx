@@ -149,12 +149,12 @@ export default function BlogIndex() {
               <div className="mt-8" aria-label="Browse by tag" data-testid="blog-tag-filter">
                 {/* Industry tags: big, bold, highlighted */}
                 <div className="flex flex-wrap items-center gap-2" data-testid="blog-industry-tags">
-                  <Link to="/blog" className={`rounded-full border-2 px-4 py-1.5 text-sm font-extrabold uppercase tracking-wide transition-colors duration-300 hover:border-crimson ${!tag ? "border-crimson text-white" : "border-white/25 text-dim hover:text-white"}`}>All</Link>
+                  <Link to="/blog" className={`rounded-full border-2 px-5 py-[6px] text-sm font-semibold uppercase transition-colors duration-300 hover:border-crimson ${!tag ? "border-crimson text-white" : "border-white/25 text-dim hover:text-white"}`}>All</Link>
                   {industryTags.map((t) => (
                     <Link
                       key={t.tag}
                       to={`/blog/tag/${t.tag}`}
-                      className={`rounded-full border-2 border-crimson px-4 py-1.5 text-sm font-extrabold tracking-wide transition-colors duration-300 ${t.tag === tag ? "bg-crimson text-cwhite" : "bg-crimson/10 text-crimson hover:bg-crimson hover:text-cwhite"}`}
+                      className={`rounded-full bg-crimson px-5 py-2 text-sm font-semibold uppercase text-cwhite transition-colors duration-300 hover:bg-crimson/85 ${t.tag === tag ? "ring-2 ring-crimson ring-offset-2" : ""}`}
                     >
                       #{t.tag} <span className="font-semibold opacity-70">{t.count}</span>
                     </Link>
