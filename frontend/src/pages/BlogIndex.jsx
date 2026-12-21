@@ -38,12 +38,12 @@ function Card({ post, activeTag }) {
         </Link>
       ) : null}
       <div className="flex flex-1 flex-col p-6">
-        {post.labels.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-dim">
-            {post.labels[0] && <span className="text-crimson">{post.labels[0]}</span>}
+        {post.labels[0] && post.labels[0].trim().toLowerCase() !== "case study" && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-dim">
+            <span className="text-crimson">{post.labels[0]}</span>
           </div>
         )}
-        <h2 className="mt-3 font-display text-xl font-bold leading-snug tracking-tight">
+        <h2 className="font-display text-xl font-bold leading-snug tracking-tight">
           <Link to={href} className="transition-colors hover:text-crimson">{title}</Link>
         </h2>
         {(post.subtitle || post.description) && (
@@ -55,7 +55,7 @@ function Card({ post, activeTag }) {
               {post.tags.slice(0, 3).map((t) => <TagChip key={t} tag={t} active={t === activeTag} />)}
             </div>
           ) : <span />}
-          <Link to={href} className="inline-flex items-center gap-1.5 text-sm font-semibold text-crimson" aria-label={`Read ${title}`}>
+          <Link to={href} className="inline-flex items-center gap-1.5 rounded-full bg-crimson px-5 py-2 text-sm font-semibold text-white transition-colors duration-300 hover:bg-crimson/85" aria-label={`Read ${title}`}>
             Read <ArrowRight size={14} />
           </Link>
         </div>
