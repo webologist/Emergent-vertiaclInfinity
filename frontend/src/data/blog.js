@@ -19,6 +19,9 @@ export const toHtml = (v) => {
 };
 const htmlText = (h) => h.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim();
 
+// With no separate "The issue" section, the solution section carries both.
+export const SOLUTION_ONLY_LABEL = "Issues and how we solved them";
+
 const SECTION_LABELS = [
   ["client", "About the client"],
   ["issue", "The issue"],
@@ -97,7 +100,7 @@ export function normalizePost(raw = {}) {
     ogImage: t(raw.og_image) || cover,
     content,
     has,
-    sections: SECTION_LABELS.filter(([id]) => has[id]).map(([id, label]) => ({ id, label })),
+    sections: SECTION_LABELS.filter(([id]) => has[id]).map(([id, label]) => ({ id, label: id === "solution" && !has.issue ? SOLUTION_ONLY_LABEL : label })),
     tags,
     disclosure: t(raw.disclosure) || t(raw.default_footnote),
     cta: t(raw.cta_heading) || t(raw.cta_sub) ? { heading: t(raw.cta_heading), sub: t(raw.cta_sub) } : null,
