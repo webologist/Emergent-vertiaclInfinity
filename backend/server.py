@@ -1135,6 +1135,12 @@ def _blog_fix_quill_lists(h: str) -> str:
     return re.sub(r"<ol>.*?</ol>", fix, h, flags=re.S)
 
 
+def _blog_plain_spaces(h: str) -> str:
+    """Turn non-breaking spaces into normal ones. They stop lines wrapping at spaces, so the
+    overflow-wrap:anywhere rule then splits words mid-word."""
+    return h.replace("&nbsp;", " ").replace("&#160;", " ").replace("\u00a0", " ")
+
+
 def blog_clean_html(value) -> str:
     """Sanitise rich text from the editor. Plain text (older posts) is returned unchanged."""
     v = value.strip() if isinstance(value, str) else ""
@@ -1143,6 +1149,7 @@ def blog_clean_html(value) -> str:
     if not re.search(r"<[a-zA-Z/]", v):
         return v
     v = _blog_fix_quill_lists(v)
+    v = _blog_plain_spaces(v)
     out = nh3.clean(
         v,
         tags=BLOG_HTML_TAGS,
@@ -1153,6 +1160,7 @@ def blog_clean_html(value) -> str:
         link_rel="noopener noreferrer",
         strip_comments=True,
     )
+    out = _blog_plain_spaces(out)  # nh3 writes U+00A0 back out as &nbsp;
     out = re.sub(r"<(p|h2|h3|h4|li|blockquote)(?:\s[^>]*)?>(?:\s|<br\s*/?>|&nbsp;)*</\1>", "", out)  # drop empty blocks
     if not re.sub(r"<[^>]*>|&nbsp;|\s", "", out):
         return ""
@@ -1293,6 +1301,9 @@ def blog_state(doc: dict, now: Optional[datetime] = None) -> str:
 
 def blog_out(doc: dict) -> dict:
     out = {k: v for k, v in doc.items() if k not in ("_id", "updated_by")}
+    for f in BLOG_RICH_FIELDS:
+        if isinstance(out.get(f), str):
+            out[f] = _blog_plain_spaces(out[f])  # covers posts saved before the sanitiser did this
     out["state"] = blog_state(doc)
     out["seo"] = blog_effective_seo(doc)
     return out
